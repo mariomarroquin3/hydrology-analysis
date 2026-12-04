@@ -1,0 +1,34 @@
+[CSV_GEOGloWS] corte 2005-12-31: n_train=3287
+   start -> 3003.16
+   start -> 3003.16
+   start -> 3003.16
+[CSV_GEOGloWS] corte 2010-12-31: n_train=5113
+   start -> 4790.71
+   start -> 4790.71
+   start -> 4790.71
+[CSV_GEOGloWS] corte 2015-12-31: n_train=6939
+   start -> 6645.85
+   start -> 6645.85
+   start -> 6645.85
+[GloFAS] corte 2005-12-31: n_train=3287
+   start -> 427.11
+   start -> 427.11
+   start -> 427.67
+[GloFAS] corte 2010-12-31: n_train=5113
+   start -> 429.94
+   start -> 429.94
+   start -> 491.02
+[GloFAS] corte 2015-12-31: n_train=6939
+   start -> 823.81
+   start -> 823.81
+   start -> 885.21
+CSV_GEOGloWS
+            n_train  nll_train     nu  uncond_var_bajo  uncond_var_alto  duracion_bajo_dias  duracion_alto_dias  pct_alto_todo  pct_alto_lluvias  pct_alto_estiaje  pct_alto_2016p  pct_alto_2016p_lluvias  pct_alto_2016p_estiaje  logscore_2016p_logq  corr_prob_vs_corte_ref  acuerdo_etiqueta_vs_corte_ref  acuerdo_etiqueta_2016p
+2005-12-31   3287.0   3003.164  5.964            0.121            1.860             121.229             161.000         63.029            98.786            26.490          63.771                  98.765                  27.616                0.611                   0.987                          0.974                   0.973
+2010-12-31   5113.0   4790.712  5.624            0.222            2.072             115.178             157.485         63.111            98.841            26.601          63.244                  98.814                  26.493                0.613                   1.000                          0.995                   0.994
+2015-12-31   6939.0   6645.849  5.697            0.239            2.256             114.196             159.859         62.562            98.732            25.602          62.691                  98.617                  25.574                0.615                   1.000                          1.000                   1.000
+GloFAS
+            n_train  nll_train      nu  uncond_var_bajo  uncond_var_alto  duracion_bajo_dias  duracion_alto_dias  pct_alto_todo  pct_alto_lluvias  pct_alto_estiaje  pct_alto_2016p  pct_alto_2016p_lluvias  pct_alto_2016p_estiaje  logscore_2016p_logq  corr_prob_vs_corte_ref  acuerdo_etiqueta_vs_corte_ref  acuerdo_etiqueta_2016p
+2005-12-31   3287.0    427.107  30.652            0.908         3363.393              46.585               1.287          2.187             3.732             0.610           2.382                   3.706                   1.018                2.856                   0.963                          0.995                   0.995
+2010-12-31   5113.0    429.941  15.976            0.986           13.972              46.242               1.770          2.361             4.076             0.610           2.558                   4.002                   1.069                2.857                   0.999                          0.999                   0.999
+2015-12-31   6939.0    823.810  17.583            1.120           13.916              46.531               1.854          2.498             4.330             0.629           2.658                   4.200                   1.069                2.857                   1.000                          1.000                   1.000

@@ -1,0 +1,17 @@
+[CSV_GEOGloWS] corte 2005-12-31: n_train=3287
+   start -> 3003.16
+   start -> 3003.16
+   start -> 3003.16
+[CSV_GEOGloWS] corte 2010-12-31: n_train=5113
+   start -> 4790.71
+   start -> 4790.71
+   start -> 4790.71
+[CSV_GEOGloWS] corte 2015-12-31: n_train=6939
+   start -> 6645.85
+   start -> 6645.85
+   start -> 6645.85
+CSV_GEOGloWS
+            n_train  nll_train     nu  uncond_var_bajo  uncond_var_alto  duracion_bajo_dias  duracion_alto_dias  pct_alto_todo  pct_alto_lluvias  pct_alto_estiaje  pct_alto_2016p  pct_alto_2016p_lluvias  pct_alto_2016p_estiaje  logscore_2016p_logq  corr_prob_vs_corte_ref  acuerdo_etiqueta_vs_corte_ref  acuerdo_etiqueta_2016p
+2005-12-31   3287.0   3003.164  5.965            0.121            1.860             121.200             161.006         63.029            98.786            26.490          63.771                  98.765                  27.616                0.611                   0.987                          0.974                   0.973
+2010-12-31   5113.0   4790.712  5.624            0.222            2.072             115.163             157.440         63.111            98.841            26.601          63.244                  98.814                  26.493                0.613                   1.000                          0.995                   0.994
+2015-12-31   6939.0   6645.849  5.697            0.239            2.257             114.222             159.899         62.562            98.732            25.602          62.691                  98.617                  25.574                0.615                   1.000                          1.000                   1.000

@@ -1,0 +1,78 @@
+{
+  "source": "csv",
+  "n": 31742,
+  "inicio": "1940-01-01",
+  "fin": "2026-11-26",
+  "umbrales_m3s": {
+    "p90": 664.7180000000001,
+    "p95": 903.6719999999999
+  },
+  "n_origenes": {
+    "base": 25926,
+    "meta": 1819,
+    "test": 3976
+  },
+  "arima_order": [
+    3,
+    1,
+    2
+  ],
+  "arima_params": {
+    "ar.L1": 0.8030291427283553,
+    "ar.L2": 0.1652088150121716,
+    "ar.L3": -0.12560686883200206,
+    "ma.L1": -0.292521877165529,
+    "ma.L2": -0.683545933402344,
+    "sigma2": 0.03125142009984969
+  },
+  "gru": {
+    "sd_anomalia": 0.6347858915238668,
+    "gru_q": {
+      "seeds": 10
+    },
+    "gru_qp": {
+      "seeds": 10
+    }
+  },
+  "lgbm": {
+    "reg_h1": {
+      "n_arboles": 749
+    },
+    "clf_p90_h1": {
+      "n_arboles": 333,
+      "positivos_train": 2353,
+      "positivos_val": 278
+    },
+    "clf_p95_h1": {
+      "n_arboles": 282,
+      "positivos_train": 1145,
+      "positivos_val": 189
+    },
+    "reg_h3": {
+      "n_arboles": 828
+    },
+    "clf_p90_h3": {
+      "n_arboles": 262,
+      "positivos_train": 2353,
+      "positivos_val": 278
+    },
+    "clf_p95_h3": {
+      "n_arboles": 261,
+      "positivos_train": 1145,
+      "positivos_val": 189
+    },
+    "reg_h7": {
+      "n_arboles": 223
+    },
+    "clf_p90_h7": {
+      "n_arboles": 404,
+      "positivos_train": 2353,
+      "positivos_val": 278
+    },
+    "clf_p95_h7": {
+      "n_arboles": 175,
+      "positivos_train": 1145,
+      "positivos_val": 189
+    }
+  }
+}

@@ -1,0 +1,30 @@
+# Entorno y cachés
+__pycache__/
+*.pyc
+.venv/
+.claude/
+
+# LaTeX: auxiliares (los .tex y los .pdf finales sí se versionan)
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.synctex.gz
+
+# Regenerables y pesados: se vuelven a crear con los scripts (ver README)
+results/v2/*.parquet
+results/v2/models/
+results/v2_cpu3/
+data/external/extra/cache/
+data/external/extra/log_*.txt
+data/external/extra/log_*.err
+results/v2/log_*.txt
+results/v2/log_*.err
+results/v2/run_*.txt
+results/v2/run_*.err
+
+# Respaldos manuales
+*.bak

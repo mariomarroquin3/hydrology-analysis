@@ -1,0 +1,61 @@
+{
+  "CSV_GEOGloWS": {
+    "2005-12-31": {
+      "n_train": 3287,
+      "nll_train": 3003.1642695436685,
+      "nu": 5.9646271007142815,
+      "uncond_var_bajo": 0.12135234196567901,
+      "uncond_var_alto": 1.8595482109124828,
+      "duracion_bajo_dias": 121.20040347732782,
+      "duracion_alto_dias": 161.00588921518292,
+      "pct_alto_todo": 63.02874931331258,
+      "pct_alto_lluvias": 98.78623188405797,
+      "pct_alto_estiaje": 26.49018881895594,
+      "pct_alto_2016p": 63.77102686417273,
+      "pct_alto_2016p_lluvias": 98.76482213438736,
+      "pct_alto_2016p_estiaje": 27.616130678917816,
+      "logscore_2016p_logq": 0.6108959054035124,
+      "corr_prob_vs_corte_ref": 0.9874076988128581,
+      "acuerdo_etiqueta_vs_corte_ref": 0.9744552279802234,
+      "acuerdo_etiqueta_2016p": 0.97313582726588
+    },
+    "2010-12-31": {
+      "n_train": 5113,
+      "nll_train": 4790.712298153128,
+      "nu": 5.624343145979848,
+      "uncond_var_bajo": 0.22215250814954468,
+      "uncond_var_alto": 2.072468746273478,
+      "duracion_bajo_dias": 115.16314323149072,
+      "duracion_alto_dias": 157.439965453382,
+      "pct_alto_todo": 63.11115180369896,
+      "pct_alto_lluvias": 98.84057971014492,
+      "pct_alto_estiaje": 26.601258793039616,
+      "pct_alto_2016p": 63.24378609088627,
+      "pct_alto_2016p_lluvias": 98.81422924901186,
+      "pct_alto_2016p_estiaje": 26.493108728943337,
+      "logscore_2016p_logq": 0.6134359996005714,
+      "corr_prob_vs_corte_ref": 0.9996114911266543,
+      "acuerdo_etiqueta_vs_corte_ref": 0.9945065006409083,
+      "acuerdo_etiqueta_2016p": 0.994476525232237
+    },
+    "2015-12-31": {
+      "n_train": 6939,
+      "nll_train": 6645.849271139622,
+      "nu": 5.696876280188453,
+      "uncond_var_bajo": 0.23874394753729936,
+      "uncond_var_alto": 2.2566857465662133,
+      "duracion_bajo_dias": 114.22223807308953,
+      "duracion_alto_dias": 159.8994869825857,
+      "pct_alto_todo": 62.56180186778978,
+      "pct_alto_lluvias": 98.73188405797102,
+      "pct_alto_estiaje": 25.60162902628656,
+      "pct_alto_2016p": 62.69143861410996,
+      "pct_alto_2016p_lluvias": 98.61660079051383,
+      "pct_alto_2016p_estiaje": 25.57427258805513,
+      "logscore_2016p_logq": 0.614863068472506,
+      "corr_prob_vs_corte_ref": 0.9999999999999999,
+      "acuerdo_etiqueta_vs_corte_ref": 1.0,
+      "acuerdo_etiqueta_2016p": 1.0
+    }
+  }
+}

@@ -1,0 +1,532 @@
+% Presentación del proyecto: análisis y pronóstico del caudal del río Lempa
+% Estilo: titular de conclusión, cifras grandes, recuadros y una línea final «Entonces».
+% Compilar con pdflatex (2 pasadas) desde la carpeta slides/:  pdflatex presentacion_lempa.tex
+% Las figuras se leen de ../figures y ../figures/v2
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\decimalpoint
+\usepackage{helvet}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{calc}
+
+\graphicspath{{../figures/}{../figures/v2/}}
+
+% ------------------------------------------------------------------ colores
+% paleta propia: agua (verde azulado profundo) con ámbar de acento
+\definecolor{navy}{HTML}{0B2A3B}
+\definecolor{ink}{HTML}{10202B}
+\definecolor{azul}{HTML}{0B7285}
+\definecolor{teal}{HTML}{0E4F6B}
+\definecolor{rojo}{HTML}{B83A2E}
+\definecolor{verde}{HTML}{2F8F5B}
+\definecolor{naranja}{HTML}{F2A541}
+\definecolor{gris}{HTML}{5B6770}
+\definecolor{grisclaro}{HTML}{B3C4CA}
+\definecolor{cajafondo}{HTML}{F2F8F9}
+\definecolor{cajaborde}{HTML}{9CCBD3}
+\definecolor{entonces}{HTML}{E2F3F5}
+
+\renewcommand{\familydefault}{\sfdefault}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamertemplate{headline}{}
+\setbeamersize{text margin left=0.72cm,text margin right=0.72cm}
+\setbeamertemplate{itemize item}{\color{azul}$\bullet$}
+\setbeamerfont{itemize/enumerate body}{size=\footnotesize}
+\setbeamerfont{itemize/enumerate subbody}{size=\scriptsize}
+\setlength{\leftmargini}{1.1em}
+
+\newcommand{\mcs}{m$^3$/s}
+\newcommand{\fig}[2][5cm]{\includegraphics[height=#1,width=\linewidth,keepaspectratio]{#2}}
+
+% ------------------------------------------------------------------ marco de cada diapositiva
+% \cabecera{sección activa (1-4)}{ETIQUETA}{Titular}
+\newcommand{\cabecera}[3]{%
+  \begin{tikzpicture}[remember picture,overlay]
+    % franja vertical izquierda con segmento de acento (en lugar de una barra superior)
+    \fill[azul] (current page.north west) rectangle ($(current page.south west)+(0.2,0)$);
+    \fill[naranja] ($(current page.north west)+(0,-0.55)$) rectangle ($(current page.north west)+(0.2,-1.45)$);
+    % etiqueta del tema como pastilla
+    \node[anchor=north west,fill=azul,text=white,rounded corners=2pt,inner xsep=5pt,inner ysep=2pt,font=\sffamily\bfseries\fontsize{6}{7}\selectfont] at ($(current page.north west)+(0.72,-0.3)$) {\MakeUppercase{#2}};
+    \node[anchor=north west,font=\sffamily\bfseries\normalsize,text=navy] at ($(current page.north west)+(0.72,-0.72)$) {#3};
+    % avance: cuatro puntos con el nombre del bloque activo
+    \foreach \i/\t/\x in {1/{Planteamiento}/7.3, 2/{Datos y señales}/9.5, 3/{Pronóstico}/11.9, 4/{Decisión}/13.9} {
+      \ifnum\i=#1
+        \fill[azul] ($(current page.north west)+(\x,-0.38)$) circle (0.07);
+        \node[anchor=west,font=\sffamily\bfseries\fontsize{6}{7}\selectfont,text=azul] at ($(current page.north west)+(\x+0.12,-0.38)$) {\t};
+      \else
+        \draw[grisclaro,line width=0.5pt] ($(current page.north west)+(\x,-0.38)$) circle (0.07);
+        \node[anchor=west,font=\sffamily\fontsize{6}{7}\selectfont,text=grisclaro] at ($(current page.north west)+(\x+0.12,-0.38)$) {\t};
+      \fi
+    }
+    \node[anchor=south west,font=\sffamily\fontsize{6}{7}\selectfont,text=gris] at ($(current page.south west)+(0.72,0.17)$) {Proyecto río Lempa \ · \ caudal diario, 1940--2026 \ · \ Mario Marroquín};
+    \node[anchor=south east,fill=cajafondo,rounded corners=2pt,inner xsep=4pt,inner ysep=1.5pt,font=\sffamily\fontsize{6}{7}\selectfont,text=gris] at ($(current page.south east)+(-0.72,0.13)$) {\insertframenumber\,/\,\inserttotalframenumber};
+  \end{tikzpicture}\par
+  \vspace*{1.35cm}%
+}
+\newcommand{\entonces}[1]{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[entonces,rounded corners=3pt] ($(current page.south west)+(0.72,0.55)$) rectangle ($(current page.south east)+(-0.72,1.1)$);
+    \fill[naranja,rounded corners=1.5pt] ($(current page.south west)+(0.72,0.55)$) rectangle ($(current page.south west)+(0.84,1.1)$);
+    \node[anchor=west,font=\sffamily\scriptsize,text width=14.1cm,text=ink] at ($(current page.south west)+(1.02,0.825)$) {\textbf{\textcolor{teal}{Idea clave:}} #1};
+  \end{tikzpicture}%
+}
+\newcommand{\kpi}[3]{\begin{minipage}[t]{0.3\linewidth}{\fontsize{20}{22}\selectfont\bfseries\textcolor{#2}{#1}}\\[1pt]{\scriptsize\textcolor{gris}{#3}}\end{minipage}}
+\newcommand{\pastilla}[2]{\tcbox[on line,colback=#2,colframe=#2,boxrule=0pt,arc=3pt,left=5pt,right=5pt,top=2pt,bottom=2pt]{\textcolor{white}{\bfseries\footnotesize #1}}}
+\newtcolorbox{tarjeta}[2][azul]{enhanced,colback=white,colframe=cajaborde,boxrule=0.5pt,arc=2pt,left=8pt,right=6pt,top=3pt,bottom=3pt,
+  borderline west={2.6pt}{0pt}{#1},
+  title={#2},coltitle=#1,colbacktitle=white,fonttitle=\sffamily\bfseries\small,attach boxed title to top left={yshift=-1pt},boxed title style={empty,left=0pt,top=0pt,bottom=0pt},
+  fontupper=\sffamily\scriptsize,before upper={\raggedright}}
+
+\begin{document}
+
+% ================================================================== 1 PORTADA
+\begin{frame}[plain]
+  \setbeamercolor{background canvas}{bg=navy}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[navy] ($(current page.north west)+(-0.2,0.2)$) rectangle ($(current page.south east)+(0.2,-0.2)$);
+    % panel derecho con un hidrograma estilizado (dos picos: junio y octubre)
+    \fill[azul!80!navy] ($(current page.north east)+(-5.4,0.2)$) rectangle ($(current page.south east)+(0.2,-0.2)$);
+    \begin{scope}[shift={(current page.south west)}]
+      \foreach \y in {2.0,3.0,4.0,5.0,6.0} \draw[white,opacity=0.12] (10.9,\y) -- (15.6,\y);
+      \fill[naranja,opacity=0.22] (10.9,2.0) -- plot[smooth] coordinates {(10.9,2.1) (11.4,2.5) (12.0,3.9) (12.5,3.2) (13.0,2.7) (13.6,3.3) (14.2,5.3) (14.7,3.8) (15.2,2.6) (15.6,2.2)} -- (15.6,2.0) -- cycle;
+      \draw[naranja,line width=1.8pt] plot[smooth] coordinates {(10.9,2.1) (11.4,2.5) (12.0,3.9) (12.5,3.2) (13.0,2.7) (13.6,3.3) (14.2,5.3) (14.7,3.8) (15.2,2.6) (15.6,2.2)};
+      \node[anchor=west,font=\sffamily\bfseries\fontsize{20}{22}\selectfont,text=white] at (10.9,7.4) {86 años};
+      \node[anchor=west,font=\sffamily\scriptsize,text=white!80!azul,text width=4.6cm] at (10.9,6.7) {31\,742 días de caudal diario, 1940--2026};
+      \node[anchor=west,font=\sffamily\fontsize{6}{7}\selectfont,text=white!70!azul] at (10.9,1.65) {ene \hspace{1.1cm} jun \hspace{1.0cm} oct \hspace{0.9cm} dic};
+    \end{scope}
+    \node[anchor=north west,fill=naranja,text=navy,rounded corners=2pt,inner xsep=6pt,inner ysep=2pt,font=\sffamily\bfseries\scriptsize] at ($(current page.north west)+(1.0,-0.9)$) {HIDROLOGÍA Y APRENDIZAJE AUTOMÁTICO};
+    \node[anchor=north west,font=\sffamily\bfseries\fontsize{20}{24}\selectfont,text=white,text width=9.4cm] at ($(current page.north west)+(1.0,-1.55)$) {\hyphenpenalty=10000 Río Lempa: del pronóstico\\a la alarma temprana};
+    \node[anchor=north west,font=\sffamily\footnotesize,text=white!75!azul,text width=8.8cm] at ($(current page.north west)+(1.0,-3.45)$) {Qué se sabe del caudal en 86 años, cómo se pronostica a 1, 3 y 7 días, y cuántas crecidas se pierden o se alertan en falso.};
+    \foreach \i/\t/\d/\x in {1/{Planteamiento}/{por qué, datos y enfoque}/1.0, 2/{Datos y señales}/{fuentes, patrones, colas, ENSO}/3.3, 3/{Pronóstico}/{modelos y validación}/5.6, 4/{Decisión}/{qué alarma usar y qué sigue}/7.9} {
+      \node[anchor=north west,fill=white,fill opacity=0.07,draw=white,draw opacity=0.25,rounded corners=3pt,minimum width=2.1cm,minimum height=1.45cm] at ($(current page.north west)+(\x,-5.3)$) {};
+      \node[anchor=north west,text=naranja,font=\sffamily\bfseries\large] at ($(current page.north west)+(\x+0.12,-5.38)$) {\i};
+      \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{6.4}{8}\selectfont,text width=1.95cm] at ($(current page.north west)+(\x+0.1,-5.88)$) {\hyphenpenalty=10000 \t};
+      \node[anchor=north west,text=white!70!azul,font=\sffamily\fontsize{6}{7}\selectfont,text width=1.85cm] at ($(current page.north west)+(\x+0.12,-6.25)$) {\d};
+    }
+    \node[anchor=south west,font=\sffamily\bfseries\small,text=white] at ($(current page.south west)+(1.0,0.75)$) {Mario Marroquín};
+    \node[anchor=south west,font=\sffamily\scriptsize,text=white!70!azul] at ($(current page.south west)+(3.9,0.75)$) {Diciembre 2026};
+  \end{tikzpicture}
+\end{frame}
+
+% ================================================================== 2 RESUMEN
+\begin{frame}[plain]
+  \cabecera{1}{Resumen}{Resumen: de un caudal estimado a una alarma con costo medido}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\linewidth}
+      \begin{tarjeta}[gris]{Hoy}
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item Solo hay caudal estimado:\textbf{ninguna fuente es una medición}.
+          \item ARIMA deja pasar \textbf{320 de 1\,588} días de crecida a 3 días.
+          \item Las colas pesadas del estiaje rompen los intervalos normales.
+          \item No era claro si GRU/LSTM aportan algo.
+        \end{itemize}
+      \end{tarjeta}
+    \end{column}
+    \begin{column}{0.06\linewidth}\centering\vspace{1.1cm}{\Large\textcolor{cajaborde}{$\Rightarrow$}}\end{column}
+    \begin{column}{0.48\linewidth}
+      \begin{tarjeta}[azul]{Con el análisis de 86 años}
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item[\textcolor{azul}{\checkmark}] \textbf{La lluvia} baja los falsos negativos a 3 días de 320 a 191--232.
+          \item[\textcolor{azul}{\checkmark}] \textbf{GRU = LSTM $\approx$ LightGBM}; ganan a los modelos lineales.
+          \item[\textcolor{azul}{\checkmark}] \textbf{FN vs FP} lo fija el costo; con él, un umbral basta.
+          \item[\textcolor{azul}{\checkmark}] \textbf{Mitch} no mueve los parámetros; el estiaje sigue a El Niño.
+        \end{itemize}
+      \end{tarjeta}
+    \end{column}
+  \end{columns}
+  \entonces{Con costos explícitos la alarma se decide con un umbral; a 7 días ningún modelo sirve sin lluvia pronosticada.}
+\end{frame}
+
+% ================================================================== 3 CONTEXTO
+\begin{frame}[plain]
+  \cabecera{1}{Contexto}{Por qué: datos de modelo y ninguna estación abierta}
+  \kpi{31\,742}{azul}{días de caudal diario del tramo bajo, 1940--2026 (CSV de GEOGloWS v2)}\hfill
+  \kpi{0.80}{rojo}{correlación del caudal con la lluvia ERA5 acumulada de 7 días, sin rezago}\hfill
+  \kpi{0}{verde}{aforos públicos con API (USGS, GRDC, CEL, MARN)}
+  \vspace{0.45cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\linewidth}
+      \begin{tarjeta}[rojo]{Qué son los datos}
+        Caudal estimado por un modelo hidrológico forzado con ERA5. ID 710148392 (13.29$^\circ$N, 88.78$^\circ$O), área aportante 16\,525 km$^2$ de unos 18\,000 km$^2$. El CSV se reproduce exacto por API.
+      \end{tarjeta}
+    \end{column}
+    \begin{column}{0.48\linewidth}
+      \begin{tarjeta}[teal]{Qué no son}
+        No son mediciones de estación. Las conclusiones valen para estos productos de modelo, no necesariamente para el río real; para dimensionar obras habría que contrastarlos con datos de CEL o MARN.
+      \end{tarjeta}
+    \end{column}
+  \end{columns}
+  \entonces{Todo lo que sigue describe modelos de caudal, y así hay que reportarlo.}
+\end{frame}
+
+% ================================================================== 4 DATOS Y ENFOQUE
+\begin{frame}[plain]
+  \cabecera{1}{Datos y enfoque}{Datos y enfoque: tres fuentes y validación sin fuga}
+  \centering
+  \vspace{-0.1cm}
+  \includegraphics[width=\linewidth,height=5.9cm,keepaspectratio]{09b_diagrama_flujo_horizontal.png}
+  \par\vspace{0.12cm}
+  {\tiny\textcolor{gris}{Lluvia: ERA5 (1\,534 mm/año) y NASA POWER (1\,051 mm/año). Todo por API sin clave.}}
+  \entonces{El caudal diario está autocorrelacionado: validar por años completos, con embargo, evita métricas infladas.}
+\end{frame}
+
+% ================================================================== 5 FUENTES
+\begin{frame}[plain]
+  \cabecera{2}{Diagnóstico}{El caudal tiene dos picos al año y responde en días a la lluvia}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\linewidth}\fig[5.2cm]{05_panorama.png}\end{column}
+    \begin{column}{0.43\linewidth}
+      \pastilla{r = 0.80 con lluvia de 7 días}{azul}\\[3pt]
+      \pastilla{pico en octubre}{naranja}\\[5pt]
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item Dos picos (junio y octubre), con la canícula de julio--agosto en medio: de 21 \mcs\ en marzo a 709 \mcs\ en octubre (media).
+        \item La mejor correlación con la lluvia ERA5 es con el acumulado de 7 días, sin rezago: la cuenca baja responde en días.
+        \item La lluvia es incierta: ERA5 da 1\,534 mm/año y NASA POWER 1\,051 mm/año.
+        \item El CSV tiene saltos de un día a otro (el 14.3\% de los días cambia más de 0.3 en $\log q$).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{La lluvia ya trae casi toda la información a 1--3 días; el ruido diario del CSV limita lo que se puede pronosticar.}
+\end{frame}
+
+% ================================================================== 6 PATRONES
+\begin{frame}[plain]
+  \cabecera{2}{Patrones en 86 años}{Sin tendencia en 86 años, con décadas muy distintas}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.57\linewidth}\fig[4.7cm]{50_patrones_climatologia_eventos.png}\end{column}
+    \begin{column}{0.41\linewidth}
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item \textbf{Sin tendencia} (Mann--Kendall): máximo anual $p=0.86$; días sobre P95 $p=0.71$.
+        \item \textbf{1990:} 72 días sobre P99 (con Mitch); \textbf{1980:} solo 5.
+        \item \textbf{Retorno} (Gumbel): 10 años $\approx$3\,929 \mcs; 50 años $\approx$5\,731; el de 100 es extrapolación.
+        \item \textbf{Mayor crecida:} 1969, 9\,614 \mcs; Mitch, 4\,974.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{No hay cambio gradual; lo que varía entre décadas es cuántos extremos caen en ellas.}
+\end{frame}
+
+% ================================================================== 7 HIDROGRAMAS
+\begin{frame}[plain]
+  \cabecera{2}{Formas de crecida}{Cuatro formas de crecida, separadas por el caudal previo}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\linewidth}\fig[4.7cm]{51_patrones_hidrogramas.png}\end{column}
+    \begin{column}{0.42\linewidth}
+      {\scriptsize
+      \begin{tabular}{@{}cccc@{}}
+        \toprule \textbf{Grupo} & \textbf{Crecidas} & \textbf{Previo (\mcs)} & \textbf{Mes} \\\midrule
+        0 & 130 & 530 & 9\\ 1 & 60 & 854 & 10\\ 2 & 66 & 243 & 8\\ 3 & 15 & 49 & 6\\\bottomrule
+      \end{tabular}}
+      \vspace{4pt}
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item El grupo 3 es la primera crecida de la temporada.
+        \item El grupo 1 llega con la base más alta y cae hacia octubre.
+        \item k-means con k = 4: elección mía, sin validar.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{El estado previo de la cuenca decide cómo se ve una crecida; un modelo con memoria de caudal lo usa.}
+\end{frame}
+
+% ================================================================== 8 COLAS
+\begin{frame}[plain]
+  \cabecera{2}{Curtosis}{Las colas pesadas están en el estiaje, no en los regímenes}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\linewidth}
+      {\fontsize{20}{22}\selectfont\bfseries\textcolor{rojo}{10.8}}\ {\scriptsize\textcolor{gris}{curtosis en exceso del residuo, nov--abr}}\\[2pt]
+      {\fontsize{20}{22}\selectfont\bfseries\textcolor{teal}{1.9}}\ {\scriptsize\textcolor{gris}{la misma medida, may--oct}}\\[6pt]
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item Dividir por la sigma mensual \emph{sube} la curtosis a 6.3; por la del MS-GARCH, a 7.4: saltos hacia arriba que ninguno anticipa.
+        \item MS-GARCH vs GARCH estacional: $+0.017$ de log-score (Diebold--Mariano 3.3).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.51\linewidth}\fig[4.9cm]{60_curtosis.png}\end{column}
+  \end{columns}
+  \entonces{Se necesita una t con varianza por época; para eso un GARCH estacional hace casi lo mismo que los regímenes.}
+\end{frame}
+
+% ================================================================== 9 CURTOSIS POR AÑOS
+\begin{frame}[plain]
+  \cabecera{2}{Curtosis por año}{Varianza: sin cambio en el estiaje, más alta en lluvias}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\linewidth}\fig[4.9cm]{61_kurtosis_anios.png}\end{column}
+    \begin{column}{0.42\linewidth}
+      \pastilla{Estiaje: razón 1.11}{azul}\ \pastilla{IC 0.85--1.47}{gris}\\[4pt]
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item \textbf{Estiaje:} 2007--2026 vs 1987--2006; últimas 20 temporadas, $p=0.50$.
+        \item Curtosis móvil de 12.8 a 9.4 y a 16.0 (IC 12.3--20.1), sin tendencia.
+        \item \textbf{Lluvias:} sube ($\tau=0.22$, $p=0.002$; razón 1.15).
+        \item Unas 15 pruebas sin corrección múltiple, sobre un modelo forzado con ERA5.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{No hay evidencia de cambio en el estiaje; el aumento en lluvias es un hallazgo a confirmar.}
+\end{frame}
+
+% ================================================================== 10 ENSO
+\begin{frame}[plain]
+  \cabecera{2}{ENSO}{La varianza del estiaje sigue a El Niño (en 76 años)}
+  \kpi{0.48}{azul}{Spearman entre varianza del estiaje y ONI (DJF)}\hfill
+  \kpi{0.024}{rojo}{varianza mediana en El Niño}\hfill
+  \kpi{0.013}{teal}{varianza mediana en La Niña (neutral: 0.018)}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\linewidth}\fig[3.6cm]{73_q1_enso.png}\end{column}
+    \begin{column}{0.48\linewidth}
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item IC 90\% 0.33 a 0.59; $p<0.001$ con Holm; controlando el caudal medio, 0.44. Kruskal--Wallis: $p=0.0008$.
+        \item Últimas 20 temporadas: 0.12 (IC $-0.23$ a $0.45$), poco poder.
+        \item La frecuencia de fases ENSO no cambió entre 1987--2006 y 2007--2026 ($p=0.73$).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{El Niño explica parte de la varianza del estiaje en 76 años; con 20 años no alcanza para decir que cambió.}
+\end{frame}
+
+% ================================================================== 11 MODELOS Y VALIDACIÓN
+\begin{frame}[plain]
+  \cabecera{3}{Modelos}{Cómo se pronostica: seis modelos y dos validaciones sin fuga}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\linewidth}
+      \begin{tarjeta}[azul]{Modelos (1, 3 y 7 días)}
+        \textbf{Persistencia:} la anomalía de hoy se mantiene. \textbf{ARIMA(3,1,2)} sobre la anomalía de $\log q$. \textbf{GRU y LSTM:} 1 capa de 64 unidades, ventana de 30 días, caudal + lluvia. \textbf{LightGBM:} un modelo por horizonte. \textbf{Stacking:} promedio, NNLS y regresión logística con calibración de Platt.
+      \end{tarjeta}
+    \end{column}
+    \begin{column}{0.49\linewidth}
+      \begin{tarjeta}[teal]{Validación}
+        \textbf{Hold-out:} entrena hasta 2010; 2011--2015 para stacking y umbrales; evalúa en 2016+ (solo 54 días P95 para calibrar). \textbf{K-fold agrupado:} 5 folds con años completos como grupos, estratificado por evento P95, con embargo de 7 días antes y 30 después: 1\,588 días P95 y 318 P99.
+      \end{tarjeta}
+    \end{column}
+  \end{columns}
+  \vspace{0.25cm}
+  \begin{itemize}\setlength\itemsep{3pt}
+    \item Evento = caudal sobre el P90, P95 (904 \mcs) o P99; se alerta si la probabilidad pasa un umbral elegido con datos de entrenamiento.
+    \item El k-fold no simula uso operativo (entrena con años futuros), pero estima el desempeño en los 86 años.
+  \end{itemize}
+  \entonces{Cada cifra sale de años que el modelo no vio al entrenar, con IC por bootstrap de años al comparar.}
+\end{frame}
+
+% ================================================================== 12 REGRESIÓN
+\begin{frame}[plain]
+  \cabecera{3}{Resultados}{La lluvia es lo que cambia el pronóstico a 3 días}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\linewidth}
+      {\footnotesize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule \textbf{RMSE de} $\log q$ & \textbf{1 d} & \textbf{3 d} & \textbf{7 d}\\\midrule
+        Persistencia & 0.215 & 0.462 & 0.673\\
+        ARIMA & 0.182 & 0.413 & 0.566\\
+        GRU + lluvia & 0.147 & 0.257 & 0.512\\
+        LightGBM & 0.138 & 0.259 & 0.518\\
+        Stack NNLS & \textbf{0.137} & \textbf{0.253} & \textbf{0.509}\\\bottomrule
+      \end{tabular}}\\[2pt]
+      {\tiny\textcolor{gris}{Validación agrupada, 86 años.}}\\[6pt]
+      \pastilla{3 d: 0.413 $\rightarrow$ 0.257}{azul}
+    \end{column}
+    \begin{column}{0.48\linewidth}
+      \begin{itemize}\setlength\itemsep{3pt}
+        \item A 1 día todos se parecen; a 3 días ARIMA queda atrás porque no usa lluvia.
+        \item A 7 días todo es débil: sin lluvia futura se agota la predictibilidad.
+        \item El stacking mejora al mejor individual en $\approx0.005$. El GRU de solo caudal recibe peso 0.
+        \item El LSTM rinde igual que el GRU (0.148 / 0.258 / 0.513).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{La lluvia aporta más que la arquitectura; a 3 días un modelo de caudal sin lluvia no vale la pena.}
+\end{frame}
+
+% ================================================================== 13 CLÁSICOS VS REDES
+\begin{frame}[plain]
+  \cabecera{3}{Redes vs clásicos}{GRU/LSTM superan a los lineales, pero no a LightGBM}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\linewidth}\fig[3.9cm]{70_q3_clasicos_vs_redes.png}\end{column}
+    \begin{column}{0.42\linewidth}
+      \pastilla{GRU $-$0.039 vs ridge}{azul}\\[3pt]\pastilla{vs LightGBM $-$0.002}{gris}\\[4pt]
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item A 3 días: GRU vs ridge $-0.0386$ (IC $-0.042$ a $-0.035$); vs splines $-0.0385$; vs LightGBM $-0.0022$ (IC $-0.004$ a $0.000$): empate.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{2pt}
+  \begin{itemize}\setlength\itemsep{2pt}
+    \item El modelo aditivo no mejora al lineal ($-0.0001$): ayudan las interacciones, no la curvatura de una variable.
+    \item Con \emph{solo} la lluvia diaria el GRU rinde igual o mejor que con la media de 7 días ($-0.0032$): aprende la acumulación solo. LightGBM sin acumulados casi no pierde ($+0.0011$).
+    \item A 1 día LightGBM supera a ambos (0.138 contra 0.147).
+  \end{itemize}
+  \entonces{Las redes no superan a un modelo de árboles bien alimentado; sí superan a los lineales y aditivos.}
+\end{frame}
+
+% ================================================================== 13b ARIMAX
+\begin{frame}[plain]
+  \cabecera{3}{ARIMA con lluvia}{ARIMA sí puede usar lluvia: gana a 1 y 3 días, pero a 7 días necesita la lluvia futura}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\linewidth}
+      {\scriptsize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule \textbf{RMSE de} $\log q$ & \textbf{1 d} & \textbf{3 d} & \textbf{7 d}\\\midrule
+        ARIMA sin lluvia & 0.182 & 0.413 & 0.566\\
+        ARIMAX (3 regresores) & 0.178 & 0.429 & 0.616\\
+        ARIMAX (12 regresores) & 0.154 & 0.349 & 0.787\\
+        \textit{ARIMAX, lluvia futura conocida} & \textit{0.154} & \textit{0.301} & \textit{0.392}\\
+        Ridge con rezagos (directo) & 0.147 & 0.295 & 0.525\\
+        LightGBM & 0.138 & 0.259 & 0.518\\\bottomrule
+      \end{tabular}}\\[2pt]
+      {\tiny\textcolor{gris}{86 años, validación agrupada; la fila en cursiva es una cota superior, no un pronóstico.}}
+    \end{column}
+    \begin{column}{0.48\linewidth}
+      \pastilla{3 d: $-$0.064 vs ARIMA}{azul}\hspace{2pt}\pastilla{7 d: $+$0.22}{rojo}
+      \begin{itemize}\setlength\itemsep{3pt}
+        \item Regresión con errores ARMA(3,2) y lluvia de los últimos 10 días más acumulados de 7 y 30 días. La lluvia futura se sustituye por su media.
+        \item A 1 y 3 días mejora a ARIMA (IC 90\% de $-0.068$ a $-0.060$ a 3 días), pero no alcanza al ridge ni a LightGBM.
+        \item A 7 días el pronóstico vuelve a la climatología: la regresión no guarda el almacenamiento de la cuenca.
+        \item Con la lluvia futura conocida, el F2 de P95 a 7 días sube de $\approx$0.33 a 0.70.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{Ponerle lluvia a ARIMA ayuda, pero un modelo directo por horizonte rinde más; y el techo de 7 días es información de lluvia futura, no de modelo.}
+\end{frame}
+
+% ================================================================== 14 FN/FP
+\begin{frame}[plain]
+  \cabecera{3}{Falsos negativos y positivos}{La lluvia baja los falsos negativos a 3 días, no a 7}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\linewidth}
+      {\scriptsize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule \textbf{P95: FN / FP / F2} & \textbf{1 d} & \textbf{3 d} & \textbf{7 d}\\\midrule
+        ARIMA & 167/477/.86 & 320/2116/.65 & 321/4023/.54\\
+        GRU + lluvia & 102/509/.89 & 191/1160/.78 & 444/2396/.58\\
+        LightGBM & 78/465/.91 & 232/974/.78 & 433/2576/.57\\
+        Stack logístico & 67/527/.91 & 214/965/.79 & 397/2856/.57\\\bottomrule
+      \end{tabular}}\\[2pt]
+      {\tiny\textcolor{gris}{1\,588 días de evento; umbral de alarma que maximiza F2 en los otros folds.}}
+    \end{column}
+    \begin{column}{0.42\linewidth}
+      \pastilla{$+$0.129 F2 a 3 d}{azul}\ \pastilla{IC 0.112--0.148}{gris}\\[4pt]
+      \begin{itemize}\setlength\itemsep{2pt}
+        \item LightGBM sobre ARIMA a 3 días; el stack sobre LightGBM, $+0.010$ (IC 0.001--0.017).
+        \item \textbf{FN:} el inicio de la crecida (en 2016+, 16 de 16 a 1 día y 75\% a 3 días).
+        \item \textbf{FP:} días de recesión (54--64\%).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \entonces{Sin lluvia futura nadie ve el comienzo de una crecida: el límite a 3--7 días es de información, no de modelo.}
+\end{frame}
+
+% ================================================================== 15 COSTOS
+\begin{frame}[plain]
+  \cabecera{4}{Propuesta}{El costo decide FN vs FP; con él, un umbral basta}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\linewidth}\fig[3.5cm]{72_q2_costos.png}\end{column}
+    \begin{column}{0.42\linewidth}
+      {\scriptsize
+      \begin{tabular}{@{}cccc@{}}
+        \toprule \textbf{c = FN:FP} & \textbf{FN} & \textbf{FP} & \textbf{Costo}\\\midrule
+        1 & 546 & 234 & 0.49\\ 5 & 204 & 1\,130 & 0.27\\ 20 & 74 & 2\,488 & 0.13\\ 50 & 38 & 3\,560 & 0.07\\\bottomrule
+      \end{tabular}}\\[1pt]
+      {\tiny\textcolor{gris}{P95 a 3 días; 1 = no alertar nunca.}}
+    \end{column}
+  \end{columns}
+  \vspace{2pt}
+  \begin{itemize}\setlength\itemsep{2pt}
+    \item Se alerta si $P(\text{evento})\ge 1/(1+c)$. Esa regla, con MSE + calibración, iguala al clasificador ponderado y a la regresión cuantílica ($\tau=c/(1+c)$); el ponderado empeora con $c$ alto.
+    \item \textbf{QWK:} optimizar los cortes sube QWK de 0.831 a 0.840 a 3 días, pero FN 504$\rightarrow$456 y FP 278$\rightarrow$352: elige un punto de operación sin decir qué costo defiende.
+  \end{itemize}
+  \entonces{Hay que fijar $c$ con quien evacúa; QWK o una pérdida asimétrica no mejoran una probabilidad bien calibrada.}
+\end{frame}
+
+% ================================================================== 16 MITCH
+\begin{frame}[plain]
+  \cabecera{4}{Eventos extremos}{Mitch apenas mueve los parámetros; pesa 1998 completo}
+  \kpi{40}{azul}{días de la ventana de Mitch (17 oct--25 nov 1998); pico de 4\,974 \mcs}\hfill
+  \kpi{$<0.04$}{verde}{cambio de los parámetros ARIMA al quitar Mitch, en errores estándar}\hfill
+  \kpi{$-0.70$}{rojo}{cambio de curtosis al quitar \emph{todo} 1998 (rango 1 de 86)}
+  \vspace{0.3cm}
+  \begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{Bootstrap por años} (misma remuestra con y sin Mitch): los parámetros AR/MA cambian menos de 0.0005; el P99 baja $\approx$45 \mcs\ ($-0.49$ errores estándar) y el retorno de 50 años $\approx$219 \mcs\ ($-0.31$): dentro del ruido.
+    \item \textbf{Jackknife por año:} quitar 1998 es la mayor influencia sobre $\sigma^2$, AR(2) y la curtosis. Pero quitar solo la ventana de Mitch la cambia en $-0.0003$: viene de otros días de 1998 (el mayor residuo del CSV, 12 desviaciones, es de junio de 1998).
+    \item Mitch no es el evento más extremo: 1969 ($\approx$9\,614 \mcs) casi lo duplica.
+    \item \textbf{Reentrenar sin Mitch} (LightGBM): el RMSE cambia menos de 0.0002, como con otra semilla; el F2 de P95 a 3 días baja $0.010$ (IC 90\% $-0.018$ a $-0.004$; ruido de semilla $-0.002$): ayuda un poco.
+  \end{itemize}
+  \entonces{Un solo evento no distorsiona los parámetros; conviene revisar los años atípicos completos, no solo los huracanes.}
+\end{frame}
+
+% ================================================================== 16b MÁS DATOS
+\begin{frame}[plain]
+  \cabecera{4}{Más datos}{Más datos: los tramos aguas arriba bajan el error a 1 y 3 días, no a 7}
+  \kpi{0.083}{azul}{RMSE de $\log q$ a 1 día con variables extra (antes 0.138)}\hfill
+  \kpi{0.197}{verde}{RMSE de $\log q$ a 3 días (antes 0.259)}\hfill
+  \kpi{0.513}{rojo}{a 7 días: sin mejora (antes 0.518)}
+  \vspace{0.25cm}
+  \begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{Falsos negativos:} F2 de P95 a 3 días de 0.781 a 0.823 ($+0.042$; IC 90\% $+0.030$ a $+0.053$); FN de 232 a 185 y FP de 974 a 769. A 1 día, $+0.034$.
+    \item \textbf{Qué aporta} (RMSE a 1 día): lluvia de la cuenca 0.123; tramo grande solo 0.117; los 8 tramos 0.084; temperatura y ET0, nada (0.137).
+    \item \textbf{Cuidado:} los tramos son salidas del mismo modelo (GEOGloWS, forzado con ERA5); en una operación real serían estaciones aguas arriba, que aquí no existen. Parte de la mejora es la estructura interna del modelo.
+    \item Falta humedad del suelo y presión (ERA5-Land): Open-Meteo agotó su límite diario.
+  \end{itemize}
+  \entonces{Un caudal aguas arriba en tiempo real vale más que cualquier modelo nuevo a 1--3 días; a 7 días el límite sigue siendo la lluvia futura.}
+\end{frame}
+
+% ================================================================== 17 LÍMITES Y SIGUIENTE
+\begin{frame}[plain]
+  \cabecera{4}{Límites y siguiente paso}{Qué sigue: más variables, colas con t y datos de estación}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.235\linewidth}
+      \begin{tarjeta}[azul]{Ahora}
+        ERA5-Land (suelo, presión) sigue sin descargar: Open-Meteo agotó su límite diario.
+      \end{tarjeta}
+    \end{column}
+    \begin{column}{0.235\linewidth}
+      \begin{tarjeta}[azul]{Siguiente}
+        Repetir el k-fold con suelo y presión; conseguir caudales aguas arriba reales (CEL, MARN).
+      \end{tarjeta}
+    \end{column}
+    \begin{column}{0.235\linewidth}
+      \begin{tarjeta}[azul]{Incertidumbre}
+        Distribución t con varianza por época; FP/FN del estiaje evaluados aparte.
+      \end{tarjeta}
+    \end{column}
+    \begin{column}{0.235\linewidth}
+      \begin{tarjeta}[azul]{Lluvia futura}
+        Open-Meteo historical-forecast (desde 2022) para romper el techo de 7 días.
+      \end{tarjeta}
+    \end{column}
+  \end{columns}
+  \vspace{0.3cm}
+  {\bfseries\small\textcolor{azul}{Límites}}\\[2pt]
+  \begin{itemize}\setlength\itemsep{2pt}
+    \item Sin aforos: todo es producto de modelo; GEOGloWS está forzado con ERA5, así que la ventaja de la lluvia ERA5 mide cuánto se parece cada modelo a su forzante.
+    \item Solo 54 días P95 para calibrar el hold-out; el k-fold entrena con años futuros y usa 2 semillas de red.
+    \item Importancia, anatomía de FP/FN y grupos de crecida son descriptivos; unas 15 pruebas de tendencia sin corrección múltiple.
+  \end{itemize}
+  \entonces{El dato que más falta son aforos de CEL o MARN: sin ellos, nada pasa de producto de modelo a río real.}
+\end{frame}
+
+% ================================================================== 18 REFERENCIAS
+\begin{frame}[plain]
+  \cabecera{4}{Anexo}{Referencias}
+  \begin{tabular}{@{}p{0.9cm}p{13.4cm}@{}}
+    \footnotesize\textcolor{azul}{\bfseries [1]} & \scriptsize Haas, M., Mittnik, S. y Paolella, M. (2004). A New Approach to Markov-Switching GARCH Models. \emph{Journal of Financial Econometrics}, 2(4).\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [2]} & \scriptsize Cho, K. et al. (2014). Learning Phrase Representations using RNN Encoder--Decoder for Statistical Machine Translation. EMNLP (GRU).\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [3]} & \scriptsize Hochreiter, S. y Schmidhuber, J. (1997). Long Short-Term Memory. \emph{Neural Computation}, 9(8).\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [4]} & \scriptsize Ke, G. et al. (2017). LightGBM: A Highly Efficient Gradient Boosting Decision Tree. NeurIPS.\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [5]} & \scriptsize Lundberg, S. y Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions (SHAP). NeurIPS.\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [6]} & \scriptsize Wolpert, D. (1992). Stacked Generalization. \emph{Neural Networks}, 5(2).\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [7]} & \scriptsize Diebold, F. y Mariano, R. (1995). Comparing Predictive Accuracy. \emph{Journal of Business \& Economic Statistics}, 13(3).\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [8]} & \scriptsize Hersbach, H. et al. (2020). The ERA5 global reanalysis. \emph{Quarterly Journal of the Royal Meteorological Society}, 146.\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [9]} & \scriptsize GEOGloWS ECMWF Streamflow Services v2 (geoglows.ecmwf.int) y APIs Flood, Archive e Historical-Forecast de Open-Meteo (open-meteo.com).\\[3pt]
+    \footnotesize\textcolor{azul}{\bfseries [10]} & \scriptsize NOAA Climate Prediction Center. Oceanic Niño Index (ONI), anomalías de SST Niño 3.4 (cpc.ncep.noaa.gov).\\
+  \end{tabular}
+\end{frame}
+
+\end{document}

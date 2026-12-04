@@ -1,0 +1,67 @@
+{
+  "A_tendencias": {
+    "maximo_anual": {
+      "tau": 0.012859097127222982,
+      "p": 0.8608417320660673,
+      "pendiente_por_anio": 0.9691742063304895,
+      "media": 2103.413953488372
+    },
+    "dias_sobre_p95_por_anio": {
+      "tau": 0.02714511685925428,
+      "p": 0.7144580081274204,
+      "pendiente_por_anio": 0.06839001839709428,
+      "media": 18.430232558139537
+    },
+    "caudal_medio_anual": {
+      "tau": -0.018331053351573187,
+      "p": 0.8026649157520889,
+      "pendiente_por_anio": 0.08181648797808298,
+      "media": 259.86368437705096
+    },
+    "caudal_medio_estiaje_nov_abr": {
+      "tau": -0.04481792717086835,
+      "p": 0.5436659192034756,
+      "pendiente_por_anio": 0.009188415430810757,
+      "media": 80.69888768137939
+    }
+  },
+  "G_corr_q_lluvia_anual": 0.9348556098046178,
+  "G_tendencia_inicio_lluvias": {
+    "tau": 0.0318584309447045,
+    "p": 0.667681136057156,
+    "media_doy": 137.0
+  },
+  "H_peores_anios_lgbm_h3": [
+    {
+      "anio": 2026,
+      "rmse_lgbm_h3": 0.485,
+      "q_max": 1207.34,
+      "dias_p95": 3
+    },
+    {
+      "anio": 1998,
+      "rmse_lgbm_h3": 0.397,
+      "q_max": 4973.63,
+      "dias_p95": 38
+    },
+    {
+      "anio": 2023,
+      "rmse_lgbm_h3": 0.386,
+      "q_max": 1150.41,
+      "dias_p95": 4
+    },
+    {
+      "anio": 2024,
+      "rmse_lgbm_h3": 0.383,
+      "q_max": 3928.9,
+      "dias_p95": 40
+    },
+    {
+      "anio": 2022,
+      "rmse_lgbm_h3": 0.352,
+      "q_max": 2706.44,
+      "dias_p95": 49
+    }
+  ],
+  "H_corr_rmse_vs_dias_p95": 0.06339311489995646
+}

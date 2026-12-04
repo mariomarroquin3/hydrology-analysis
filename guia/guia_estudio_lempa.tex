@@ -1,0 +1,721 @@
+% Guía de estudio: todo lo que hay que saber de la presentación del proyecto del río Lempa (con matemáticas).
+% Compilar con pdflatex (2 pasadas) desde la carpeta guia/:  pdflatex guia_estudio_lempa.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\decimalpoint
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,array}
+\usepackage{graphicx}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{enumitem}
+\usepackage{longtable}
+\setlist{itemsep=2pt,topsep=3pt}
+\graphicspath{{../figures/}{../figures/v2/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\newcommand{\mcs}{m$^3$/s}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\ind}{\mathbb{1}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newtcolorbox{idea}[1][En una frase]{colback=blue!5,colframe=blue!45!black,fonttitle=\bfseries\small,title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt}
+\newtcolorbox{alerta}[1][Cuidado]{colback=orange!8,colframe=orange!70!black,fonttitle=\bfseries\small,title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt}
+
+\title{\textbf{Río Lempa: guía de estudio}\\[2pt]\large Qué se hizo, por qué, con qué matemáticas y qué se puede (y no se puede) concluir}
+\author{Mario Marroquín}
+\date{Diciembre 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% =====================================================================================
+\section{Cómo leer esta guía}
+Después de una página de resumen («qué se usa y dónde»), cada sección sigue el orden de la presentación: contexto y datos, diagnóstico, modelos, validación, falsos positivos y negativos con costos, eventos extremos y límites. En cada tema aparece (i) la \emph{idea}, (ii) la \emph{fórmula} y (iii) lo que \emph{dijeron los datos}. Los recuadros azules resumen en una frase; los naranjas señalan errores de interpretación frecuentes. Todas las cifras salen de los resultados guardados del proyecto (carpetas \texttt{results} y \texttt{results/v2}).
+
+\subsection*{Símbolos}
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Símbolo & Significado\\\midrule
+$q_t$ & caudal diario (\mcs) en el día $t$\\
+$y_t=\ln q_t$ & logaritmo natural del caudal\\
+$c_t$ & ciclo estacional («clima») de $\ln q$ para la fecha $t$\\
+$a_t=y_t-c_t$ & anomalía: cuánto se desvía hoy del ciclo normal\\
+$h\in\{1,3,7\}$ & horizonte de pronóstico en días\\
+$u_p$ & umbral de evento: cuantil $p$ de $q$ ($p=0.90,0.95,0.99$)\\
+$E_{t+h}=\ind\{q_{t+h}>u_p\}$ & evento (crecida) al día $t+h$\\
+$c$ (en la parte de costos) & razón de costos $\text{costo(FN)}/\text{costo(FP)}$\\
+FN, FP, TP, TN & falsos negativos, falsos positivos, aciertos, rechazos correctos\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================================
+\section{Qué se usa y dónde (resumen de una página)}
+«Diap.» es el número de diapositiva de \texttt{presentacion\_lempa.pdf}; los números de script son los de \texttt{scripts/}.
+
+\begin{idea}[Lo esencial en diez frases]
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1pt]
+\item Los datos son un caudal \emph{estimado} por un modelo (GEOGloWS), no un aforo.
+\item No hay tendencia en 86 años; lo que cambia entre décadas es cuántos extremos caen en cada una.
+\item Las colas pesadas están en el estiaje; el MS-GARCH gana poco porque su régimen es la estación.
+\item La lluvia es lo que mejora el pronóstico a 3 días; a 7 días ningún modelo sirve sin lluvia futura.
+\item GRU $=$ LSTM $\approx$ LightGBM, y los tres superan a los modelos lineales; el stacking casi no ayuda.
+\item ARIMA con lluvia (ARIMAX) gana a 1--3 días, pero no alcanza a los modelos directos.
+\item Qué es más crítico (FN o FP) lo decide la razón de costos $c$: se alerta si $p\ge1/(1+c)$; QWK no responde eso.
+\item Mitch casi no mueve los parámetros; lo influyente es 1998 completo.
+\item Los tramos aguas arriba reducen el error a 1--3 días, pero son salidas del mismo modelo.
+\item Falta contrastar con aforos de CEL o MARN antes de usar nada de esto en decisiones reales.
+\end{enumerate}
+\end{idea}
+
+\newpage
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{5.9cm}>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\toprule
+\textbf{Qué} & \textbf{Para qué se usa} & \textbf{Dónde}\\\midrule\endhead
+\multicolumn{3}{@{}l}{\textbf{Datos}}\\
+Caudal estimado, GEOGloWS v2 (CSV, 1940--2026) & Serie que se analiza y se pronostica & diap. 3--5; scripts 01, 02\\
+Lluvia ERA5 (5 puntos; 11 en los extras) & Entrada de GRU, LSTM, LightGBM y ARIMAX & diap. 4, 5, 12--14; 01\\
+Lluvia NASA POWER & Solo para comparar con ERA5 & diap. 5; 02\\
+ONI de NOAA & Relacionar la varianza del estiaje con El Niño y La Niña & diap. 10; 24\\
+8 tramos GEOGloWS, temperatura, ET0 & Variables adicionales (no entran en el pronóstico principal) & diap. 18; 14, 25\\[3pt]
+\multicolumn{3}{@{}l}{\textbf{Transformaciones}}\\
+$\ln q$, ciclo de 3 armónicos, anomalía & Base de todos los modelos & diap. 4; 03, \texttt{lempa\_common}\\
+Eventos P90, P95, P99 & Definir qué es una crecida & diap. 4, 15; 10--13\\[3pt]
+\multicolumn{3}{@{}l}{\textbf{Modelos de pronóstico (1, 3 y 7 días)}}\\
+Persistencia y climatología & Pisos de comparación & diap. 12\\
+ARIMA(3,1,2) & Solo caudal & diap. 12, 14; 03, 10\\
+ARIMAX & ARIMA con regresores de lluvia & diap. 14; 26\\
+GRU y LSTM & Redes recurrentes con caudal y lluvia & diap. 12, 13; 03, 10, 19\\
+LightGBM & Árboles, un modelo por horizonte; clasificadores de evento & diap. 12, 13, 15; 10, 15\\
+Ridge y aditivo con splines & Clásicos con lluvia, para comparar con las redes & diap. 13; 21\\
+Stacking (promedio, NNLS, logística) y calibración de Platt & Combinar modelos y convertir el pronóstico en probabilidad & diap. 12, 15; 11, 16\\
+GARCH y MS-GARCH & Incertidumbre del error de pronóstico & diap. 8; 04, 07\\[3pt]
+\multicolumn{3}{@{}l}{\textbf{Validación}}\\
+Hold-out 2016+ (calibra en 2011--2015) & Evaluar sin fuga, estilo operativo & diap. 4, 11; 10--13\\
+K-fold agrupado por años & Usar los 86 años; más eventos & diap. 4, 11, 15; 15, 16\\
+Bootstrap por años & Intervalos de las diferencias entre modelos & diap. 13--17; 16, 21--23\\[3pt]
+\multicolumn{3}{@{}l}{\textbf{Análisis y preguntas de investigación}}\\
+Mann--Kendall, Theil--Sen, Gumbel, k-means & Tendencias, niveles de retorno, formas de crecida & diap. 6, 7; 17\\
+Curtosis, Hill, curtosis por año & Colas pesadas y su cambio en el tiempo & diap. 8, 9; 18, 20\\
+Spearman, Kruskal--Wallis, Holm & Varianza del estiaje y ENSO & diap. 10; 24\\
+Costos asimétricos (c) y QWK & Qué es más crítico, FN o FP & diap. 16; 23\\
+Jackknife y bootstrap & Influencia de Mitch y de otros años & diap. 17; 22\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+% =====================================================================================
+\section{Descubrimientos y preguntas de investigación}
+Cada pregunta con la respuesta que dieron los datos. Las cifras salen de los 86 años y de los folds agrupados; los intervalos son al 90\% (bootstrap por años). «Diap.» es la diapositiva donde se explica.
+
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{9.2cm}>{\raggedright\arraybackslash}p{1.3cm}@{}}
+\toprule
+\textbf{Pregunta} & \textbf{Respuesta hallada} & \textbf{Diap.}\\\midrule\endhead
+¿Cambió la varianza del caudal en el estiaje en los últimos 20 años? & \textbf{No.} Razón de varianzas 2007--2026 sobre 1987--2006: 1.11 (IC 0.85 a 1.47); Mann--Kendall en las últimas 20 temporadas $p=0.50$. (En las lluvias la varianza sí sube, $p=0.002$; es un hallazgo a confirmar.) & 9\\
+¿Se relaciona con El Niño y La Niña? & \textbf{Sí, en 76 años; en 20 no se puede decir.} Spearman 0.48 con el ONI de DJF (0.44 controlando el caudal); varianza mediana 0.024 con El Niño contra 0.013 con La Niña. En las últimas 20 temporadas $\rho=0.12$ con $n=20$: sin poder estadístico. & 10\\
+¿Qué dicen las curtosis? & \textbf{Las colas pesadas están en el estiaje} (curtosis en exceso del residuo 10.8 en nov--abr contra 1.9 en may--oct). Dividir por la desviación mensual o por la del MS-GARCH no las elimina (6.3 y 7.4): son saltos hacia arriba que ningún modelo de volatilidad anticipa. Piden una $t$ con varianza por época; \emph{no} justifican regímenes de Markov. & 8\\
+¿Sirvió el MS-GARCH? & Poco. Su régimen alto es la estación húmeda (98.7\% de los días de mayo a octubre); gana 0.017 de log-score al GARCH estacional (DM $=3.3$). & 8\\
+¿Hay tendencias o patrones en 86 años? & Sin tendencia (máximo anual $p=0.86$; días sobre P95 $p=0.71$). Cambia cuántos extremos caen en cada década (1990: 72 días sobre el P99; 1980: 5). Cuatro formas de crecida, separadas por el caudal previo. & 6, 7\\
+¿Cuánto se puede pronosticar? & A 1 día basta ARIMA. A 3 días la lluvia lo cambia todo (RMSE de $\ln q$ de 0.413 a 0.257; FN de P95 de 320 a 191--232). A 7 días ningún modelo sirve sin lluvia futura. & 12, 15\\
+¿Ventaja de GRU/LSTM sobre modelos clásicos? & Superan a los \textbf{lineales y aditivos} a 3 días ($-0.039$ de RMSE; IC $-0.042$ a $-0.035$), \textbf{no a LightGBM} (empate); GRU $=$ LSTM; aprenden la acumulación de lluvia por sí solas. El stacking casi no ayuda. & 13\\
+¿Puede ARIMA usar lluvia? & Sí (ARIMAX): mejora a 1 y 3 días ($-0.027$ y $-0.064$), no alcanza a los modelos directos, y a 7 días empeora porque necesita la lluvia futura. Con lluvia futura conocida el F$_2$ de P95 a 7 días sube de $\approx0.33$ a 0.70. & 14\\
+¿Qué es más crítico, FN o FP? & Lo decide la razón de costos $c$: se alerta si $p\ge1/(1+c)$. A 3 días, $c=1$: 546 FN y 234 FP; $c=20$: 74 FN y 2\,488 FP. Entrenar con pérdida asimétrica no supera a calibrar y poner el umbral; QWK es simétrico y no responde esto. & 16\\
+¿Cómo afecta Mitch? & Casi nada a los parámetros del ARIMA ($<0.04$ errores estándar). Lo influyente es \emph{1998 completo} (la mayor influencia sobre la curtosis del residuo, por un salto de junio), no el huracán. Reentrenar sin Mitch baja el F$_2$ de P95 a 3 días 0.010. & 17\\
+¿Más datos ayudan? & A 1 y 3 días sí (RMSE de 0.138 a 0.083 y de 0.259 a 0.197), sobre todo los tramos aguas arriba; a 7 días no. Los tramos son salidas del mismo modelo, así que es una mejora parcialmente circular. & 18\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\begin{alerta}[¿Vale la pena contar las curtosis?]
+Sí, pero como \emph{un solo hallazgo}, no como una tabla: explican por qué un intervalo normal falla en el estiaje, por qué el MS-GARCH aporta poco y por qué los falsos positivos y negativos del estiaje conviene evaluarlos aparte. Los detalles (índice de Hill, intervalos por bloques, curtosis por año) quedan en la sección de colas pesadas por si preguntan.
+\end{alerta}
+
+% =====================================================================================
+\section{Contexto y datos}
+\subsection{Qué son los datos}
+El CSV es el caudal diario estimado por \textbf{GEOGloWS v2} para el tramo con ID 710148392 (13.29$^\circ$N, 88.78$^\circ$O), cerca de la desembocadura del Lempa: 31\,742 días entre 1940-01-01 y 2026-11-26, con un área aportante de 16\,525 km$^2$ (el Lempa tiene unos 18\,000 km$^2$). Es un modelo hidrológico forzado con la reanálisis ERA5, no una medición.
+
+Las otras fuentes: \textbf{ERA5} (lluvia en 5 puntos de la cuenca, 1\,534 mm/año; 11 puntos en los datos adicionales), \textbf{NASA POWER} (lluvia, 1\,051 mm/año, solo para comparar), el \textbf{ONI} de NOAA (anomalía de temperatura del mar en la región Niño 3.4) y, como adicionales, 8 tramos de GEOGloWS aguas arriba, temperatura y evapotranspiración.
+
+\begin{alerta}[Lo que más importa]
+Ninguna serie es un aforo. Una conclusión como «el modelo A pronostica mejor que el B» vale para estos productos de modelo. Para obras o alertas reales habría que contrastar con datos de estación (CEL, MARN), que no tienen API pública.
+\end{alerta}
+
+\subsection{Manejo de los datos}
+\begin{itemize}
+\item \textbf{Recorte y huecos:} se recortan los 5 días vacíos del final; los huecos internos de hasta 7 días se interpolan linealmente en $\ln q$.
+\item \textbf{Lluvia anual} solo con años de al menos 300 días válidos (un error previo producía 556 mm).
+\item \textbf{Reproducibilidad:} el CSV coincide con la API de GEOGloWS con diferencia máxima 0.0000.
+\end{itemize}
+
+\subsection{El logaritmo, el ciclo estacional y la anomalía}
+El caudal es positivo, muy asimétrico (asimetría 4.85, curtosis en exceso 55.9) y su variabilidad crece con el nivel. Con el logaritmo la escala es multiplicativa y la distribución mucho más manejable:
+\[
+y_t=\ln q_t .
+\]
+El \textbf{ciclo estacional} se ajusta por mínimos cuadrados con tres armónicos del día del año $d_t$:
+\[
+c_t=\beta_0+\sum_{k=1}^{3}\Big[\beta_k^{s}\sin\!\Big(\tfrac{2\pi k\,d_t}{365.25}\Big)+\beta_k^{c}\cos\!\Big(\tfrac{2\pi k\,d_t}{365.25}\Big)\Big],
+\qquad a_t=y_t-c_t .
+\]
+La \textbf{anomalía} $a_t$ es lo que sobra: si $a_t=+0.3$, el caudal de hoy está $e^{0.3}\approx1.35$ veces por encima de lo normal para la fecha.
+
+\begin{idea}
+Trabajamos con $\ln q$ y con la anomalía respecto del ciclo estacional; las predicciones se hacen sobre esa anomalía y luego se suma de vuelta el ciclo.
+\end{idea}
+\begin{alerta}
+El ciclo estacional se ajusta \emph{solo con datos de entrenamiento} (hasta 2010 en el hold-out; en cada fold, sin los años de validación). Así ningún año de prueba define lo que es «normal». Con solo 3 armónicos, la curva es suave: parte de la canícula de julio--agosto puede quedar dentro de la «anomalía».
+\end{alerta}
+
+\subsection{Eventos y umbrales}
+Un \textbf{evento} es un día en que el caudal supera un umbral que es un cuantil de la serie completa: $u_p=Q_p(q)$. En el CSV: $u_{0.90}=665$, $u_{0.95}=904$ (con datos hasta 2015) o 907 (todo el registro), $u_{0.99}=1\,632$ \mcs. Son \emph{definiciones fijas}, no parámetros ajustados. Un \textbf{episodio} agrupa días de evento separados por $\le 3$ días.
+
+\subsection{Métricas de error de pronóstico}
+Con $y_{t+h}=\ln q_{t+h}$ observado y $\hat y_{t+h}$ pronosticado, el \textbf{RMSE de $\ln q$} es $\sqrt{\frac1n\sum_t(y_{t+h}-\hat y_{t+h})^2}$ (menor es mejor; un error de 0.1 equivale a $\approx10\%$ del caudal). El \textbf{NSE} mide la eficiencia en \mcs, donde pesan más las crecidas:
+\[
+\text{NSE}=1-\frac{\sum_t (q_t-\hat q_t)^2}{\sum_t (q_t-\bar q)^2},
+\]
+con 1 como pronóstico perfecto y 0 como no mejorar a la media. Tras el modelo, $\hat q$ se obtiene con la corrección de Duan (sección de calibración).
+
+% =====================================================================================
+\section{Diagnóstico: patrones en 86 años}
+\subsection{Tendencias y décadas}
+\textbf{Mann--Kendall} prueba si una serie $x_1,\dots,x_n$ tiene tendencia monótona. Usa
+\[
+S=\sum_{i<j}\operatorname{sign}(x_j-x_i),\qquad \tau=\frac{S}{n(n-1)/2},
+\]
+y bajo la hipótesis de ausencia de tendencia $S$ es aproximadamente normal. La pendiente se estima con \textbf{Theil--Sen}: la mediana de $(x_j-x_i)/(j-i)$ (robusta a atípicos).
+
+\textbf{Resultados:} máximo anual $\tau=0.01$ ($p=0.86$); días sobre el P95 por año $\tau=0.03$ ($p=0.71$); caudal medio anual $\tau=-0.02$ ($p=0.80$); caudal medio del estiaje $\tau=-0.04$ ($p=0.54$). No hay tendencia. Lo que varía entre décadas es la frecuencia de extremos: la de 1990 concentra 72 días sobre el P99 (con Mitch) y la de 1980 solo 5.
+
+\subsection{Niveles de retorno}
+El máximo anual se ajusta con una Gumbel por momentos:
+\[
+\hat\beta=\frac{s\sqrt6}{\pi},\qquad \hat\mu=\bar x-0.5772\,\hat\beta,\qquad
+x_T=\hat\mu-\hat\beta\ln\!\big(-\ln(1-1/T)\big).
+\]
+Con 86 años: $x_{10}\approx3\,929$, $x_{50}\approx5\,731$, $x_{100}\approx6\,493$ \mcs. El de 100 años es una extrapolación fuera del registro.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{50_patrones_climatologia_eventos.png}
+\caption{Días sobre umbral por década, episodios por mes y máximo anual.}
+\end{figure}
+
+\subsection{Formas de crecida}
+Con \textbf{k-means} ($k=4$) sobre el hidrograma normalizado de cada crecida P95 (15 días antes a 20 después del pico) se obtienen 4 grupos que se separan sobre todo por el caudal previo: 130 crecidas de septiembre con base $\approx530$ \mcs, 60 de octubre con base alta ($\approx854$), 66 de agosto con base baja ($\approx243$) y 15 de junio con base muy baja ($\approx49$), que es la primera crecida de la temporada. El valor $k=4$ es una elección y no se validó.
+
+\subsection{Caudal y lluvia}
+La correlación máxima entre el cambio diario de $\ln q$ y la lluvia acumulada de 7 días es 0.80, sin rezago: el río responde en días. El caudal medio anual y la lluvia anual de ERA5 correlacionan 0.93.
+
+% =====================================================================================
+\section{Colas pesadas: curtosis}
+\subsection{Definiciones}
+Para una serie con media $\mu$ y desviación $\sigma$:
+\[
+\gamma_1=\E\!\Big[\Big(\tfrac{X-\mu}{\sigma}\Big)^3\Big],\qquad
+\gamma_2=\E\!\Big[\Big(\tfrac{X-\mu}{\sigma}\Big)^4\Big]-3 .
+\]
+$\gamma_2$ es la \textbf{curtosis en exceso}: 0 para una normal; positiva si hay colas más pesadas que la normal. Una Student-$t$ con $\nu>4$ grados de libertad tiene $\gamma_2=6/(\nu-4)$. El estadístico de Jarque--Bera combina ambas: $\text{JB}=\frac n6\big(\gamma_1^2+\tfrac14\gamma_2^2\big)$.
+
+\textbf{Dependencia.} Las pruebas clásicas (D'Agostino, JB) suponen datos independientes y el caudal diario no lo es: sus $p$ dan 0 en todas las series y solo son orientativos. El intervalo se obtiene con \textbf{bootstrap de bloques}: se remuestrean bloques de 30 días consecutivos con reemplazo hasta recomponer la serie, y se toman los percentiles 5 y 95 de $\gamma_2$.
+
+\subsection{Resultados}
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Serie & Asimetría & $\gamma_2$ & IC 90\%\\\midrule
+$q$ (\mcs) & 4.85 & 55.9 & 20.8 a 94.1\\
+$\ln q$ & 0.03 & $-1.0$ & $-1.09$ a $-0.97$\\
+Anomalía de $\ln q$ & $-0.24$ & 1.5 & 1.2 a 1.7\\
+Cambio diario de $\ln q$ & 0.44 & 4.1 & 3.5 a 4.7\\
+Residuo ARIMA (CSV) & 0.23 & 4.3 & 3.3 a 5.4\\
+Lluvia ERA5 & 4.03 & 34.5 & 23.3 a 46.3\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Las colas están en el estiaje:} $\gamma_2=10.8$ en noviembre--abril contra 1.9 en mayo--octubre (diciembre 21.6; mayo 0.6). En el estiaje el residuo es pequeño (desviación 0.06--0.10 en $\ln$) y a veces salta por lluvia fuera de época.
+\item \textbf{No es solo heterocedasticidad estacional:} dividir por la desviación mensual \emph{sube} la curtosis a 6.3, y dividir por la desviación condicional del MS-GARCH la sube a 7.4 (IC 3.9 a 11.6), con asimetría $+1.04$: son saltos hacia arriba que ninguno anticipa.
+\end{itemize}
+
+\subsection{Índice de cola de Hill}
+Si la cola derecha decae como $x^{-\alpha}$, con las $k$ mayores observaciones $x_{(1)}\ge\dots\ge x_{(k+1)}$:
+\[
+\hat\alpha=\Big[\tfrac1k\sum_{i=1}^{k}\ln\tfrac{x_{(i)}}{x_{(k+1)}}\Big]^{-1}.
+\]
+Los momentos de orden $m$ existen solo si $\alpha>m$. Resultado: $\hat\alpha\approx2.7$ para el caudal y $3.7$--$4.2$ para el residuo y el cambio diario; con $\alpha$ cerca de 4, la curtosis teórica es inestable y por eso los intervalos son anchos.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{60_curtosis.png}
+\caption{Residuo estandarizado contra una normal y una $t$, QQ-plot, curtosis anual y curtosis por mes.}
+\end{figure}
+
+\begin{idea}
+Las colas pesadas piden una distribución $t$ con varianza por época. No son, por sí solas, un argumento a favor de regímenes de Markov (ver sección siguiente).
+\end{idea}
+
+% =====================================================================================
+\section{Volatilidad: GARCH y MS-GARCH}
+\subsection{Modelos}
+Sea $e_t$ el residuo del ARIMA estandarizado. Un \textbf{GARCH(1,1)} con errores $t$ modela la varianza condicional:
+\[
+e_t=\sqrt{h_t}\,\eta_t,\quad \eta_t\sim t_\nu\text{ (varianza 1)},\qquad
+h_t=\omega+\alpha e_{t-1}^2+\beta h_{t-1}.
+\]
+El \textbf{MS-GARCH de 2 regímenes} (Haas, Mittnik y Paolella) deja que cada régimen $k\in\{1,2\}$ tenga su propia varianza,
+\[
+h_{k,t}=\omega_k+\alpha_k e_{t-1}^2+\beta_k h_{k,t-1},
+\]
+y que el régimen $s_t$ siga una cadena de Markov con matriz $P_{ij}=\Prob(s_t=j\mid s_{t-1}=i)$. La verosimilitud se calcula con el \textbf{filtro de Hamilton}: con probabilidades filtradas $\xi_{t-1|t-1}$,
+\[
+\xi_{t|t-1}=P^{\top}\xi_{t-1|t-1},\qquad
+f_t=\sum_{k}\xi_{k,t|t-1}\,f_{t_\nu}(e_t;h_{k,t}),\qquad
+\xi_{k,t|t}=\frac{\xi_{k,t|t-1}f_{t_\nu}(e_t;h_{k,t})}{f_t},
+\]
+y $\ln L=\sum_t\ln f_t$ se maximiza numéricamente. Es una implementación propia, no el paquete de R.
+
+\subsection{Comparación de pronósticos de incertidumbre}
+\begin{itemize}
+\item \textbf{Log-score} de un modelo: media de $\ln f_t(e_t)$ fuera de muestra (mayor es mejor).
+\item \textbf{Cobertura} del intervalo del 90\%: fracción de $e_t$ dentro del intervalo.
+\item \textbf{Interval score} de Gneiting y Raftery, con $\alpha=0.10$ y intervalo $[l,u]$:
+\[
+\text{IS}=(u-l)+\tfrac2\alpha(l-e)\,\ind\{e<l\}+\tfrac2\alpha(e-u)\,\ind\{e>u\}\quad(\text{menor es mejor}).
+\]
+\item \textbf{Diebold--Mariano:} con $d_t=\text{LS}^{A}_t-\text{LS}^{B}_t$,
+\[
+\text{DM}=\frac{\bar d}{\sqrt{\hat V/n}},\qquad
+\hat V=\hat\gamma_0+2\sum_{\ell=1}^{L}\Big(1-\tfrac{\ell}{L+1}\Big)\hat\gamma_\ell,\ L=20,
+\]
+una varianza de largo plazo con ponderación de Bartlett (corrige la autocorrelación).
+\end{itemize}
+
+\subsection{Resultados (CSV, 2016+)}
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modelo & Log-score & Cobertura 90\% & Interval score\\\midrule
+$\sigma$ constante & $-1.390$ & 87.1\% & 0.988\\
+GARCH(1,1) & $-1.075$ & 86.8\% & 0.821\\
+GARCH estacional (por mes) & $-1.060$ & 88.9\% & 0.813\\
+MS-GARCH 2 regímenes & $\mathbf{-1.043}$ & 88.7\% & \textbf{0.792}\\
+\bottomrule
+\end{tabular}
+\end{center}
+El régimen alto ocupa el 98.7\% de los días de mayo a octubre y el 25.6\% de noviembre a abril: \textbf{sigue a la estación húmeda}. Su varianza incondicional es unas 9 veces la del régimen bajo. Frente al GARCH estacional el MS-GARCH gana $0.017$ de log-score (DM $=3.3$).
+
+\begin{idea}
+El MS-GARCH gana poco porque su régimen es casi la estación; un GARCH estacional hace casi lo mismo. La curtosis no es un argumento a su favor: lo único que lo respalda es esta ganancia modesta en log-score.
+\end{idea}
+
+\subsection{Curtosis y varianza a través de los años}
+Para cada temporada de estiaje (noviembre--abril, etiquetada con el año de abril) se calcula la varianza y la curtosis del cambio diario de $\ln q$. Resultados:
+\begin{itemize}
+\item Razón de varianzas 2007--2026 sobre 1987--2006: $1.11$ (IC 90\% de bootstrap de temporadas: 0.85 a 1.47); Mann--Whitney entre temporadas $p=0.62$; Mann--Kendall en las últimas 20 temporadas $p=0.50$. \textbf{No hay evidencia de cambio.}
+\item La curtosis móvil de 20 temporadas va de 12.8 a 9.4 y a 16.0 (IC 12.3 a 20.1), sin tendencia clara.
+\item En lluvias la varianza sí sube: $\tau=0.22$ ($p=0.002$ en 1940--2026), razón 1.15 (IC 0.99 a 1.32). Es un hallazgo a confirmar: se hicieron unas 15 pruebas sin corrección por comparaciones múltiples y la serie es de un modelo forzado con ERA5.
+\end{itemize}
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{61_kurtosis_anios.png}
+\caption{Varianza, fracción de saltos y curtosis del cambio diario de $\ln q$ por temporada de estiaje; varianza de estiaje contra lluvias.}
+\end{figure}
+
+\subsection{Varianza del estiaje y ENSO}
+El \textbf{ONI} es la media móvil de 3 meses de la anomalía de temperatura del mar en Niño 3.4; se clasifica El Niño si $\text{ONI}\ge0.5$ y La Niña si $\text{ONI}\le-0.5$. Con la varianza del cambio diario de cada estiaje:
+\begin{itemize}
+\item \textbf{Spearman} $\rho$ (correlación de rangos): ONI de diciembre--febrero contra varianza, $\rho=0.48$ en 76 temporadas (1951--2026), IC 90\% 0.33 a 0.59, $p<0.001$ tras el ajuste de \textbf{Holm} (que ordena los $p$ y multiplica el más pequeño por el número de pruebas, el siguiente por una menos, etc.).
+\item \textbf{Correlación parcial} controlando el caudal medio (se correlacionan los residuos de regresar cada variable, en rangos, sobre el caudal): 0.44.
+\item \textbf{Kruskal--Wallis} entre fases: $p=0.0008$; varianza mediana 0.0242 (El Niño), 0.0175 (neutral), 0.0126 (La Niña).
+\item En las últimas 20 temporadas: $\rho=0.12$ (IC $-0.23$ a $0.45$): con $n=20$ casi no hay poder estadístico para detectar nada.
+\item La frecuencia de fases ENSO no cambió entre 1987--2006 y 2007--2026 ($\chi^2$, $p=0.73$). La tendencia de $\ln(\text{varianza})$ por década sigue sin ser significativa en el estiaje al controlar nivel y ONI (errores robustos HC3).
+\end{itemize}
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{73_q1_enso.png}
+\caption{Varianza del estiaje y de las lluvias contra el ONI, por fase ENSO.}
+\end{figure}
+
+% =====================================================================================
+\section{Modelos de pronóstico}
+Todos los modelos predicen $y_{t+h}$ para $h=1,\dots,7$ (se evalúa $h=1,3,7$) desde cada origen diario $t$, usando solo información hasta $t$.
+
+\subsection{Referencias}
+\begin{align*}
+\text{Climatología:}&\quad \hat y_{t+h}=c_{t+h},\\
+\text{Persistencia de la anomalía:}&\quad \hat y_{t+h}=c_{t+h}+a_t .
+\end{align*}
+La persistencia \emph{no} es «dejar la media»: supone que la desviación de hoy respecto de lo normal se mantiene, y se suma al ciclo del día objetivo. Es un piso de comparación fuerte a 1 día.
+
+\subsection{ARIMA(3,1,2) sobre la anomalía}
+Con $w_t=a_t-a_{t-1}$ (la «I» de integrado, $d=1$), un ARMA(3,2):
+\[
+w_t=\sum_{i=1}^{3}\phi_i w_{t-i}+\varepsilon_t+\sum_{j=1}^{2}\theta_j\varepsilon_{t-j},\qquad \varepsilon_t\sim(0,\sigma^2).
+\]
+Estimado con datos de entrenamiento: $\phi=(0.802,\,0.165,\,-0.124)$, $\theta=(-0.294,\,-0.682)$. El orden se elige por BIC, $\text{BIC}=k\ln n-2\ln\hat L$ ($k$ parámetros). El pronóstico se obtiene por recursión con $\varepsilon_{t+k}=0$ en el futuro:
+\[
+\hat w_{t+k|t}=\sum_i\phi_i\hat w_{t+k-i|t}+\sum_j\theta_j\hat\varepsilon_{t+k-j},\qquad
+\hat a_{t+h|t}=a_t+\sum_{k=1}^{h}\hat w_{t+k|t},\qquad
+\hat y_{t+h}=c_{t+h}+\hat a_{t+h|t}.
+\]
+La implementación recursiva coincide con la de \texttt{statsmodels} (se verifica en el código). Este ARIMA no usa lluvia.
+
+\subsection{ARIMAX: ARIMA con lluvia}
+Un ARIMA puede usar lluvia como \emph{regresor}: una regresión con errores ARMA,
+\[
+a_t=c+\sum_{k}\beta_k\,x_{k,t}+u_t,\qquad u_t\sim\text{ARMA}(3,2),
+\]
+donde $x_{k,t}$ son $\ln(1+\text{lluvia}_{t-j})$ para $j=1,\dots,10$ y los acumulados de 7 y 30 días (estandarizados). Para pronosticar a $h$ días hace falta la lluvia \emph{futura}: se usa la observada hasta el origen y, para los días siguientes, su media de entrenamiento (no se usa lluvia futura real). El término $u$ se propaga con la recursión ARMA.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+RMSE de $\ln q$ (86 años) & 1 d & 3 d & 7 d\\\midrule
+ARIMA(3,1,2) sin lluvia & 0.182 & 0.413 & 0.566\\
+ARIMAX, 12 regresores de lluvia & 0.154 & 0.349 & 0.787\\
+\emph{ARIMAX con lluvia futura conocida (cota)} & \emph{0.154} & \emph{0.301} & \emph{0.392}\\
+Ridge con rezagos (directo) & 0.147 & 0.295 & 0.525\\
+LightGBM & 0.138 & 0.259 & 0.518\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item Mejora a ARIMA a 1 y 3 días ($-0.027$ y $-0.064$; IC 90\% de $-0.068$ a $-0.060$ a 3 días), pero \textbf{no alcanza} a los modelos que predicen directamente cada horizonte.
+\item A 7 días empeora mucho: la regresión trata la lluvia como un empujón inmediato y el término ARMA no guarda el almacenamiento de la cuenca; sin la lluvia de los días siguientes, el pronóstico vuelve a la climatología. Un modelo directo aprende la media condicional a cada horizonte.
+\item \textbf{Cota:} con la lluvia futura conocida, el F$_2$ de P95 a 7 días sube de $\approx0.33$ a 0.70. Es una cota inflada: esa lluvia es ERA5, la misma que forzó el modelo de caudal. Muestra que el techo de 7 días es información de lluvia futura.
+\end{itemize}
+
+\subsection{Redes recurrentes: GRU y LSTM}
+Entrada en cada día: anomalía estandarizada, $\sin$ y $\cos$ de la fecha, y lluvia ($\ln(1+\text{lluvia})$ y su media de 7 días); ventana de 30 días. Una celda \textbf{GRU} (Cho et al.) con estado oculto $h_t$:
+\begin{align*}
+z_t&=\sigma(W_zx_t+U_zh_{t-1}+b_z),\quad r_t=\sigma(W_rx_t+U_rh_{t-1}+b_r),\\
+\tilde h_t&=\tanh\!\big(W_hx_t+U_h(r_t\odot h_{t-1})+b_h\big),\quad
+h_t=(1-z_t)\odot h_{t-1}+z_t\odot\tilde h_t .
+\end{align*}
+Una celda \textbf{LSTM} (Hochreiter y Schmidhuber) añade un estado de celda $c_t$:
+\begin{align*}
+f_t&=\sigma(W_fx_t+U_fh_{t-1}+b_f),\ i_t=\sigma(W_ix_t+U_ih_{t-1}+b_i),\ o_t=\sigma(W_ox_t+U_oh_{t-1}+b_o),\\
+\tilde c_t&=\tanh(W_cx_t+U_ch_{t-1}+b_c),\quad c_t=f_t\odot c_{t-1}+i_t\odot\tilde c_t,\quad h_t=o_t\odot\tanh(c_t).
+\end{align*}
+El último estado $h_T$ pasa por una capa densa (64, ReLU) y una de salida de 7 valores. El objetivo es el cambio de anomalía estandarizada,
+\[
+\Delta^{(h)}_t=\frac{a_{t+h}-a_t}{\sigma_a},\qquad
+\hat y_{t+h}=c_{t+h}+a_t+\sigma_a\hat\Delta^{(h)}_t,
+\]
+con la pérdida de Huber (\texttt{smooth L1}, $\beta=0.5$)
+\[
+L_\beta(u)=\begin{cases}\tfrac{u^2}{2\beta}&|u|<\beta\\ |u|-\tfrac\beta2&\text{si no,}\end{cases}
+\]
+optimizador Adam, parada anticipada con una validación interna y promedio de varias semillas (10 en el hold-out, 2 en el k-fold). Un \textbf{LSTM} se evaluó igual que el GRU como modelo base adicional: rinde lo mismo.
+
+\subsection{LightGBM}
+Árboles de gradiente: $F_M(x)=\sum_{m=1}^{M}\eta f_m(x)$, donde cada árbol $f_m$ ajusta el gradiente de la pérdida (con aproximación de segundo orden $\sum_i[g_if(x_i)+\tfrac12h_if(x_i)^2]+\Omega(f)$). Hiperparámetros: tasa 0.03, 31 hojas (15 en clasificación), mínimo de 50 (40) observaciones por hoja, submuestreo de filas y columnas 0.8, $\lambda=1$ (2), parada anticipada tras 60 rondas. Un modelo \emph{por horizonte}, sobre el objetivo $a_{t+h}-a_t$, con variables: rezagos de la anomalía (1 a 30 días), diferencias, medias y máximos móviles, lluvia diaria de 4 días y lluvia acumulada de 2 a 60 días, estacionalidad ($\sin$, $\cos$, clima). También hay \emph{clasificadores} de evento con pérdida logística.
+
+\subsection{Modelos clásicos con lluvia (comparación justa)}
+\begin{itemize}
+\item \textbf{Ridge con rezagos distribuidos (ARX):} regresión lineal $\Delta_t=\beta_0+\sum_{l}\gamma_la_{t-l}+\sum_{l=0}^{29}\delta_l\ln(1+r_{t-l})+\dots$ con penalización $\lambda\|\beta\|^2$; $\lambda$ por validación cruzada.
+\item \textbf{Modelo aditivo (GAM) con splines:} $\Delta_t=\beta_0+\sum_jf_j(x_{jt})$, con $f_j$ spline cúbico (6 nodos) sobre anomalía, lluvia acumulada de 3, 7, 14, 30 y 60 días, tendencia y estación; también con ridge. No tiene interacciones.
+\end{itemize}
+
+% =====================================================================================
+\section{Stacking y calibración}
+\subsection{Combinar modelos}
+Sean $\hat y^{(m)}_{t+h}$ los pronósticos de $M$ modelos base. Con $x^{(m)}_t=\hat y^{(m)}_{t+h}-c_{t+h}$ y objetivo $z_t=y_{t+h}-c_{t+h}$:
+\begin{itemize}
+\item \textbf{Promedio:} $\hat y=c_{t+h}+\tfrac1M\sum_mx^{(m)}_t$.
+\item \textbf{NNLS} (mínimos cuadrados no negativos): $\hat w=\argmin_{w\ge0}\sum_t\big(z_t-\sum_mw_mx^{(m)}_t\big)^2$; los modelos redundantes reciben peso 0 (el GRU de solo caudal lo recibe en todos los horizontes).
+\item \textbf{Logística} (para eventos): $\Prob(E)=\sigma\big(b_0+\sum_mb_m s^{(m)}\big)$ sobre los puntajes $s^{(m)}=\hat y^{(m)}-\ln u_p$ y el logit del clasificador de LightGBM.
+\end{itemize}
+Los ajustes del stacking se hacen con predicciones \emph{fuera de muestra} para que el modelo de segundo nivel no vea los mismos datos con los que se entrenaron los de primero (Wolpert).
+
+\subsection{De pronóstico a probabilidad: calibración de Platt}
+Un modelo de regresión da $\hat y$; la probabilidad de evento se obtiene con una regresión logística de una variable,
+\[
+\Prob(E_{t+h}=1)=\sigma\big(a\,(\hat y_{t+h}-\ln u_p)+b\big),\qquad \sigma(z)=\frac1{1+e^{-z}},
+\]
+ajustada en datos distintos de los de evaluación. Una probabilidad es útil solo si está \emph{calibrada}: entre los días con $p\approx0.3$, cerca del 30\% deben ser evento (se revisa con diagramas de fiabilidad y con el puntaje de Brier, $\frac1n\sum(p_t-E_t)^2$).
+
+\subsection{Volver a $\mathrm{m^3/s}$ sin sesgo}
+Si $\hat y=\ln\hat q$ es un buen estimador de la mediana, $e^{\hat y}$ subestima la media. Se corrige con el factor de Duan (\emph{smearing}): $\hat q=e^{\hat y}\cdot S$, con $S=\frac1n\sum_te^{\hat\epsilon_t}$ calculado en datos de calibración. En el CSV el cambio del NSE por esta corrección es $\le0.02$.
+
+% =====================================================================================
+\section{Validación sin fuga}
+\subsection{Por qué el caudal diario no admite un k-fold común}
+El caudal del día $t+1$ es casi idéntico al del día $t$. Si un fold de entrenamiento contiene $t+1$ y el de validación contiene $t$, el modelo «ya vio» la respuesta y las métricas salen infladas. Hay dos esquemas, ambos sin esa fuga.
+
+\subsection{Esquema 1: hold-out temporal}
+\begin{center}
+\begin{tabular}{@{}p{3.6cm}p{1.4cm}p{9.6cm}@{}}
+\toprule
+Periodo (origen) & Uso & Qué se ajusta\\\midrule
+$\le$ 2010-12-24 & base & clima, ARIMA, GRU/LSTM (entrena hasta 2005, valida 2006--2010), LightGBM\\
+2011-01-01 a 2015-12-24 & meta & stacking, calibración de Platt, umbral de alarma (solo 54 días P95)\\
+$\ge$ 2016-01-01 & test & nada: solo evaluación\\
+\bottomrule
+\end{tabular}
+\end{center}
+Hay 7 días de separación entre periodos porque el objetivo llega hasta $t+7$.
+
+\subsection{Esquema 2: k-fold agrupado y estratificado (86 años)}
+\texttt{StratifiedGroupKFold} con 5 folds: los \textbf{grupos} son años completos (cada año es entero de entrenamiento o entero de validación), y se \textbf{estratifica} por tener evento P95 a 3 días, de modo que cada fold queda con entre 283 y 359 días de evento. Además hay un \textbf{embargo}: se quitan del entrenamiento los 7 días anteriores a un año de validación (sus objetivos cruzarían la frontera) y los 30 posteriores (la ventana de entrada del GRU los tocaría). En cada fold se \emph{reajustan} clima, ARIMA, redes y LightGBM con solo datos de entrenamiento. Se obtiene una predicción fuera de fold para los 86 años: 1\,588 días P95 y 318 días P99, contra 214 y 50 del hold-out.
+
+Para evaluar el stacking, la calibración y el umbral \emph{del fold $k$}, se ajustan con las predicciones fuera de fold de los otros cuatro. Queda un sesgo leve: esas predicciones vienen de modelos base entrenados con datos que incluyen años del fold $k$.
+
+\begin{alerta}
+El k-fold agrupado \emph{no simula un uso operativo}: entrena con años futuros. Sirve para estimar el desempeño en todo el registro y para tener más eventos, no para decir «así funcionaría en 2030».
+\end{alerta}
+
+\subsection{Incertidumbre: bootstrap por años}
+Para comparar modelos A y B se remuestrean \textbf{años completos} con reemplazo ($B=200$--$500$ réplicas), se recalcula la métrica de cada modelo en cada réplica y se toma la diferencia \emph{pareada}:
+\[
+\Delta^{(b)}=M_A^{(b)}-M_B^{(b)},\qquad \text{IC 90\%}=[Q_{0.05}(\Delta),\,Q_{0.95}(\Delta)].
+\]
+Si el intervalo incluye 0, no hay diferencia distinguible del ruido. Remuestrear días sueltos subestimaría la incertidumbre por la autocorrelación.
+
+% =====================================================================================
+\section{Falsos positivos y falsos negativos}
+\subsection{Métricas de un clasificador de eventos}
+Con una alarma $\hat E_t\in\{0,1\}$ y el evento real $E_t$:
+\begin{align*}
+\text{Precisión}&=\tfrac{TP}{TP+FP},\quad
+\text{Recall (POD)}=\tfrac{TP}{TP+FN},\quad
+\text{FAR}=\tfrac{FP}{TP+FP}=1-\text{Precisión},\\
+F_\beta&=\frac{(1+\beta^2)\,\text{Precisión}\cdot\text{Recall}}{\beta^2\,\text{Precisión}+\text{Recall}},\qquad
+\text{CSI}=\frac{TP}{TP+FP+FN}.
+\end{align*}
+Con $\beta=2$ ($F_2$) el recall pesa más que la precisión: castiga más perder una crecida que dar una falsa alarma. La \textbf{precisión promedio} (AP) es el área bajo la curva precisión--recall, $\text{AP}=\sum_n(R_n-R_{n-1})P_n$, y no depende de un umbral; el \textbf{ROC-AUC} es la probabilidad de que un día de evento reciba un puntaje mayor que uno sin evento.
+
+\textbf{A nivel de episodio:} un episodio observado cuenta como detectado si hay alarma en algún día suyo; un grupo de alarma (días con alarma separados por $\le3$ días) es falso si no hay evento a $\pm2$ días.
+
+\subsection{Cómo se elige el umbral de alarma}
+Cada modelo produce una probabilidad $p_t$ y se alerta si $p_t\ge\tau$. El umbral $\tau$ se elige en datos de entrenamiento (nunca en los de evaluación) con tres reglas: maximizar $F_2$, maximizar $F_1$, o la mayor precisión con recall $\ge90\%$.
+
+\subsection{Resultados de eventos P95 (86 años, regla $F_2$)}
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+FN / FP / $F_2$ & 1 día & 3 días & 7 días\\\midrule
+ARIMA & 167 / 477 / 0.861 & 320 / 2116 / 0.651 & 321 / 4023 / 0.544\\
+GRU + lluvia & 102 / 509 / 0.890 & 191 / 1160 / 0.784 & 444 / 2396 / 0.578\\
+LightGBM (regr.) & 78 / 465 / 0.907 & 232 / 974 / 0.781 & 433 / 2576 / 0.573\\
+Stack NNLS & 77 / 489 / 0.905 & 198 / 1104 / 0.786 & 441 / 2520 / 0.572\\
+Stack logístico & 67 / 527 / 0.905 & 214 / 965 / 0.790 & 397 / 2856 / 0.573\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item \textbf{La lluvia importa a 3 días:} la mejora de $F_2$ de LightGBM sobre ARIMA es $+0.129$ (IC 90\% $+0.112$ a $+0.148$); a 1 día, $+0.045$ ($0.037$ a $0.055$).
+\item \textbf{El stacking casi no ayuda:} a 3 días el stack logístico frente a LightGBM da $+0.010$ ($0.001$ a $0.017$) y el NNLS $+0.005$ ($-0.003$ a $0.013$).
+\item \textbf{A 7 días ningún modelo sirve} como alarma ($F_2\approx0.5$ y cientos de falsos positivos).
+\item \textbf{Dónde caen los errores} (hold-out 2016+): los falsos negativos son el \emph{inicio} de la crecida (a 1 día, 16 de 16 están en ascenso; a 3 días, el 75\%), y los falsos positivos son sobre todo días de recesión (54--64\%). Sin la lluvia futura nadie ve el comienzo de una crecida: el límite es de información, no de modelo. Los picos grandes se subestiman a 3 y 7 días (el de 3\,929 \mcs\ del 2024-07-01 se pronostica en unos 1\,100 \mcs\ a 3 días).
+\end{itemize}
+
+\subsection{Errores de pronóstico}
+Con 86 años (RMSE de $\ln q$): a 3 días, ARIMA 0.413, GRU + lluvia 0.257, LightGBM 0.259, Stack NNLS 0.253; a 1 día, 0.182, 0.147, 0.138, 0.137; a 7 días, 0.566, 0.512, 0.518, 0.509. El stack mejora al mejor individual en $\approx0.005$.
+
+% =====================================================================================
+\section{Costos asimétricos: ¿qué es más crítico, FN o FP?}
+\subsection{La regla óptima}
+Sea $c=\text{costo}(FN)/\text{costo}(FP)$ y $p=\Prob(E=1\mid\text{datos})$ calibrada. Alertar cuesta $(1-p)\cdot1$ en falsa alarma esperada; no alertar cuesta $p\cdot c$ en crecida perdida. Conviene alertar cuando
+\[
+p\,c\ \ge\ (1-p)\quad\Longleftrightarrow\quad p\ \ge\ \frac1{1+c}.
+\]
+Con $c=1$ el umbral es 0.5; con $c=10$, $0.09$; con $c=50$, $0.02$. \textbf{Qué es más crítico no lo decide el modelo: lo decide $c$}, que tienen que fijar quienes evacúan y quienes pagan la evacuación.
+
+\subsection{Tres formas de aplicarla}
+\begin{enumerate}
+\item \textbf{MSE + calibración:} entrenar con error cuadrático, calibrar con Platt y alertar si $p\ge1/(1+c)$ (o con el umbral empírico que minimice el costo en los otros folds).
+\item \textbf{Clasificador ponderado:} pesar los positivos por $c$. Las probabilidades del modelo quedan sesgadas: $\tfrac{p_w}{1-p_w}=c\,\tfrac p{1-p}$, así que $p_w\ge0.5\iff p\ge1/(1+c)$.
+\item \textbf{Regresión cuantílica} con pérdida $\rho_\tau(u)=u\,(\tau-\ind\{u<0\})$ y $\tau=\tfrac c{1+c}$. Alertar si el cuantil pronosticado $\hat Q_\tau(Y)\ge u_p$ equivale a $\Prob(Y>u_p)\ge1-\tau=\tfrac1{1+c}$.
+\end{enumerate}
+El \textbf{costo normalizado} es $\dfrac{c\,FN+FP}{c\,N_+}$ (con $N_+$ el número de eventos): vale 1 si nunca se alerta.
+
+\subsection{Resultados (P95, 3 días, 86 años, enfoque 1)}
+\begin{center}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$c$ & FN & FP & Recall / precisión & Costo norm.\\\midrule
+1 & 546 & 234 & 0.66 / 0.82 & 0.49\\
+5 & 204 & 1\,130 & 0.87 / 0.55 & 0.27\\
+20 & 74 & 2\,488 & 0.95 / 0.38 & 0.13\\
+50 & 38 & 3\,560 & 0.98 / 0.30 & 0.07\\
+\bottomrule
+\end{tabular}
+\end{center}
+Con los tres enfoques: la diferencia de costo entre el enfoque 1 y la regresión cuantílica queda dentro del intervalo de bootstrap; el clasificador ponderado empeora, sobre todo con $c$ alto y a 7 días (se vuelve inestable y casi no alerta). \textbf{Conclusión:} una probabilidad bien calibrada con el umbral correcto ya es la solución; entrenar con pérdida asimétrica no la mejora.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{72_q2_costos.png}
+\caption{FN contra FP al variar $c$ (enfoque 1) y puntos de los otros dos enfoques.}
+\end{figure}
+
+\subsection{Por qué no QWK}
+El kappa ponderado cuadrático para $k$ niveles de alerta (aquí 4: bajo el P90, P90--P95, P95--P99 y sobre el P99) es
+\[
+\kappa_w=1-\frac{\sum_{i,j}w_{ij}O_{ij}}{\sum_{i,j}w_{ij}E_{ij}},\qquad w_{ij}=\frac{(i-j)^2}{(k-1)^2},
+\]
+con $O$ las frecuencias observadas de (nivel real, nivel pronosticado) y $E$ las esperadas por azar. Es una medida válida para clases \emph{ordinales}, pero (i) es \textbf{simétrica}: castiga igual un nivel de más que un nivel de menos, y no responde la asimetría FN/FP; y (ii) «optimizar QWK» en la práctica es mover los cortes entre niveles, que equivale a elegir otro punto de operación sin declarar qué $c$ defiende. Resultado a 3 días: optimizar los cortes sube QWK de 0.831 a 0.840, pero con FN 504 $\to$ 456 y FP 278 $\to$ 352; a 7 días, QWK 0.51 $\to$ 0.59 con FP 299 $\to$ 830.
+
+% =====================================================================================
+\section{¿Redes recurrentes o modelos clásicos?}
+La comparación justa incluye modelos clásicos que usan lluvia (ARIMA no la usa). Con diferencias pareadas de RMSE de $\ln q$ y bootstrap por años (86 años, A $-$ B; negativo = A mejor):
+\begin{center}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Horizonte & GRU contra & Diferencia & IC 90\%\\\midrule
+3 d & ridge con rezagos distribuidos & $-0.0386$ & $-0.0422$ a $-0.0345$\\
+3 d & aditivo con splines & $-0.0385$ & $-0.0420$ a $-0.0350$\\
+3 d & LightGBM & $-0.0022$ & $-0.0043$ a $-0.0000$\\
+1 d & LightGBM & $+0.0091$ & $+0.0083$ a $+0.0100$\\
+3 d & GRU solo con lluvia diaria vs con media de 7 d & $-0.0032$ & $-0.0046$ a $-0.0019$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item Las redes superan claramente a los modelos \emph{lineales y aditivos} a 3 días, pero \textbf{no a LightGBM} (empate); a 1 día LightGBM es mejor.
+\item El modelo aditivo no mejora al lineal ($-0.0001$): lo que ayuda son las \emph{interacciones} (estado previo $\times$ lluvia), no la curvatura de cada variable por separado.
+\item Ablación: con \emph{solo} la lluvia diaria (sin la media de 7 días) el GRU rinde igual o mejor, o sea, aprende la acumulación por sí solo; LightGBM sin acumulados casi no pierde ($+0.0011$), porque con rezagos suficientes también la reconstruye.
+\item LSTM y GRU rinden lo mismo (RMSE 0.148/0.258/0.513 contra 0.147/0.257/0.512 en los 86 años; por semilla, 0.187/0.349/0.594 contra 0.188/0.351/0.596 en el hold-out).
+\end{itemize}
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\linewidth]{70_q3_clasicos_vs_redes.png}
+\caption{RMSE de $\ln q$ de los modelos con y sin lluvia, redes y clásicos.}
+\end{figure}
+
+% =====================================================================================
+\section{Eventos extremos: la influencia de Mitch}
+La ventana de Mitch es el episodio P95 que contiene el máximo de 1998 (pico de 4\,974 \mcs\ el 3 de noviembre) más 7 días antes y 14 después: del 17 de octubre al 25 de noviembre de 1998 (40 días). No es el evento más extremo del CSV: 1969 (9\,614 \mcs) casi lo duplica.
+
+\subsection{Tres diseños}
+\begin{itemize}
+\item \textbf{Con y sin la ventana:} se reajusta el ARIMA y se calculan otros estadísticos quitando esos 40 días.
+\item \textbf{Jackknife por año:} para cada año $j$ se reestima quitando todo ese año, $\hat\theta_{(-j)}$. La influencia es $I_j=\hat\theta_{(-j)}-\hat\theta$ y su puntuación $z_j=I_j/\operatorname{sd}(I_\cdot)$; permite comparar el impacto de 1998 con el de cualquier otro año.
+\item \textbf{Bootstrap por años, pareado:} en cada remuestra de años donde aparece 1998 se estima con y sin la ventana de Mitch, y se mira $\Delta=\hat\theta_{\text{sin}}-\hat\theta_{\text{con}}$ en unidades del error estándar bootstrap.
+\end{itemize}
+
+\subsection{Resultados}
+\begin{itemize}
+\item \textbf{Los parámetros del ARIMA no se mueven:} quitar la ventana cambia $\phi,\theta,\sigma^2$ en menos de 0.0005 (en el bootstrap pareado, $|\Delta|/\text{SE}<0.04$); el P99 baja $\approx$45 \mcs\ ($-0.49$ SE) y el nivel de retorno de 50 años $\approx$219 \mcs\ ($-0.31$ SE): dentro del ruido de muestreo.
+\item \textbf{Quitar \emph{todo} 1998 sí pesa:} es la mayor influencia (rango 1 de 86) sobre $\sigma^2$, $\phi_2$ y la curtosis del residuo (cambio de $-0.70$; $z=-8.7$). Pero quitar solo la ventana de Mitch cambia esa curtosis en $-0.0003$: el efecto viene de \emph{otros días de 1998} (el mayor residuo del CSV, de 12 desviaciones, es del 18 de junio de 1998).
+\item Para el nivel de retorno a 50 años el año más influyente es 1969, no 1998.
+\item \textbf{Reentrenar sin Mitch} (LightGBM, folds donde 1998 estaba en entrenamiento): el RMSE de $\ln q$ cambia menos de 0.0002, como con otra semilla; el $F_2$ de P95 a 3 días baja 0.010 (IC 90\% $-0.018$ a $-0.004$; ruido de semilla $-0.002$): Mitch ayuda un poco a aprender las crecidas grandes. Quitar la ventana de la \emph{evaluación} mueve el $F_2$ en 0.004 o menos.
+\end{itemize}
+
+\begin{idea}
+Un solo evento no distorsiona los parámetros del modelo; conviene revisar años atípicos completos, no solo los huracanes.
+\end{idea}
+
+% =====================================================================================
+\section{Más datos: lluvia de la cuenca y tramos aguas arriba}
+Se agregaron variables al LightGBM y al GRU: lluvia ERA5 en 11 puntos (acumulados de 1 a 30 días; norte y este de la cuenca), temperatura y evapotranspiración, y el caudal de 8 tramos de GEOGloWS (solo uno es grande, $\approx104$ \mcs; los otros son arroyos pequeños). Con los mismos folds agrupados:
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Variante de LightGBM & RMSE de $\ln q$ a 1 / 3 / 7 d & P95 a 3 d: FN / FP / $F_2$\\\midrule
+Base & 0.138 / 0.259 / 0.518 & 232 / 974 / 0.781\\
++ lluvia de la cuenca (ablación) & 0.123 / 0.229 / 0.514 & --\\
++ temperatura y ET0 (ablación) & 0.137 / 0.258 / 0.518 & --\\
++ tramo grande (ablación) & 0.117 / 0.236 / 0.516 & --\\
++ los 8 tramos (ablación) & 0.084 / 0.213 / 0.514 & --\\
++ todo & 0.083 / 0.197 / 0.513 & 185 / 769 / 0.823\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item \textbf{Mejora a 1 y 3 días, no a 7:} el $F_2$ de P95 sube $+0.034$ a 1 día (IC 90\% 0.028 a 0.040) y $+0.042$ a 3 días (0.030 a 0.053); a 7 días baja $-0.009$.
+\item Aportan los tramos aguas arriba y la lluvia de la cuenca; temperatura y ET0 no aportan nada.
+\item \textbf{Cuidado:} los tramos son salidas del \emph{mismo} modelo (GEOGloWS, forzado con ERA5) que el caudal objetivo. Parte de la mejora refleja la estructura interna del modelo y no información independiente; en una operación real serían estaciones aguas arriba, que aquí no existen.
+\item No se descargó la humedad del suelo ni la presión (ERA5-Land) por el límite diario de Open-Meteo; ninguna cifra las usa.
+\end{itemize}
+
+% =====================================================================================
+\section{Límites y siguiente paso}
+\subsection{Límites}
+\begin{itemize}
+\item \textbf{Sin aforos:} todas las conclusiones valen para productos de modelo. GEOGloWS está forzado con ERA5, así que la ventaja de usar lluvia ERA5 mide cuánto se parece cada modelo a su propio forzante, no necesariamente al río.
+\item \textbf{Hold-out:} solo 54 días P95 para calibrar; umbrales de alarma poco estables.
+\item \textbf{K-fold:} entrena con años futuros; 2 semillas de red; ARIMA de orden fijo por fold; el stacking tiene el sesgo leve descrito.
+\item \textbf{La lluvia es observada}, no pronosticada: a 7 días la predictibilidad se agota.
+\item \textbf{Pruebas múltiples:} varias decenas de pruebas, con corrección de Holm solo en las correlaciones con ENSO; los resultados sobre el aumento de varianza en lluvias son exploratorios.
+\item \textbf{Descriptivo:} la importancia de variables (SHAP), la anatomía de los FN/FP y los 4 grupos de crecida son descriptivos, no pruebas causales.
+\item \textbf{Datos extra incompletos:} falta la humedad del suelo y la presión (ERA5-Land, límite diario de Open-Meteo). Los tramos aguas arriba son salidas del mismo modelo, no estaciones.
+\end{itemize}
+
+\subsection{Qué sigue}
+\begin{enumerate}
+\item Repetir el k-fold con humedad del suelo y presión (ERA5-Land) y conseguir caudales aguas arriba reales (CEL, MARN).
+\item Distribución $t$ con varianza por época (o una red con salida de media y varianza) y evaluar los FP/FN del estiaje aparte de los de las lluvias.
+\item Lluvia pronosticada (Open-Meteo historical-forecast, desde 2022) para intentar romper el techo de 7 días; la cota de ARIMAX con lluvia futura conocida (F$_2\approx0.70$ a 7 días) muestra cuánto hay en juego.
+\item Aforos de CEL o MARN para contrastar todo con mediciones reales.
+\end{enumerate}
+
+% =====================================================================================
+\section{Preguntas que pueden hacerte (y cómo responderlas)}
+\begin{description}[style=nextline,leftmargin=0pt,font=\bfseries]
+\item[¿Por qué trabajar con $\ln q$?] El caudal es positivo y muy asimétrico (asimetría 4.85); el logaritmo vuelve el error multiplicativo y estabiliza la varianza. Para volver a \mcs\ se usa la corrección de Duan.
+\item[¿Qué es la persistencia y por qué no «la media»?] Es $c_{t+h}+a_t$: mantener la anomalía. La media (climatología) ignora el caudal de hoy y es mucho peor (RMSE 0.76 contra 0.23 a 1 día).
+\item[¿Por qué no un StratifiedKFold normal?] Porque los días vecinos están casi duplicados; hay que agrupar por años, con embargo, para que ningún día de validación tenga un vecino en entrenamiento.
+\item[¿Por qué optimizar $F_2$ y no precisión?] Porque perder una crecida cuesta más que una falsa alarma. En términos de costo, la regla óptima es alertar si $p\ge1/(1+c)$; $F_2$ es una forma simple de inclinar el umbral hacia el recall.
+\item[¿Qué es más crítico, FN o FP?] Lo decide la razón de costos $c$. El modelo sólo ofrece la curva FN--FP; con $c=5$ a 3 días: 204 FN y 1\,130 FP; con $c=20$: 74 FN y 2\,488 FP.
+\item[¿Por qué no QWK?] Es simétrico, así que no distingue FN de FP, y optimizarlo es elegir otros cortes sin declarar un costo.
+\item[¿Las redes superan a los modelos clásicos?] A los lineales y aditivos sí a 3 días; a LightGBM no (empate), y LSTM y GRU rinden lo mismo.
+\item[¿Cambió la varianza del estiaje?] No hay evidencia en 20 años (razón 1.11, IC 0.85--1.47). Sí depende de El Niño en 76 años ($\rho=0.48$).
+\item[¿Qué hace Mitch?] Casi nada a los parámetros; lo influyente es 1998 completo (junio) y, para retornos, 1969.
+\item[¿Puede ARIMA usar lluvia?] Sí (ARIMAX, regresión con errores ARMA): mejora a ARIMA a 1 y 3 días, pero no alcanza a los modelos directos, y a 7 días empeora porque necesita la lluvia futura. Con lluvia futura conocida baja el error a 7 días de 0.57 a 0.39.
+\item[¿Más datos ayudan?] A 1 y 3 días sí (RMSE de 0.138 a 0.083 y de 0.259 a 0.197), sobre todo los tramos aguas arriba; a 7 días no. Los tramos son del mismo modelo, así que hay que decirlo.
+\item[¿Es confiable el caudal?] Es un caudal estimado por un modelo, sin contraste con aforos; el Lempa está regulado por presas que el modelo probablemente no simula. Las conclusiones describen el comportamiento del producto.
+\item[¿Se puede usar esto para alertas reales?] Todavía no: faltan aforos para validar contra el río real, y a 7 días ningún modelo sirve sin lluvia pronosticada.
+\item[¿El MS-GARCH sirvió?] Gana poco (0.017 de log-score) porque su régimen es la estación; un GARCH estacional hace casi lo mismo, y la curtosis no es un argumento a su favor.
+\end{description}
+
+\appendix
+\section{Dónde está cada cosa}
+\begin{center}
+\small
+\begin{tabular}{@{}p{4.2cm}p{9.5cm}@{}}
+\toprule
+Tema & Archivos (carpeta del proyecto)\\\midrule
+Datos y fuentes & \texttt{scripts/01\_fetch\_apis.py}, \texttt{02\_compare\_sources.py}, \texttt{14\_fetch\_extra.py}\\
+ARIMA, GRU, MS-GARCH (primera ronda) & \texttt{scripts/03\_arima\_gru.py}, \texttt{04\_msgarch.py}, \texttt{07\_msgarch\_utility.py}\\
+LightGBM, stacking, FP/FN & \texttt{scripts/10}--\texttt{13}, \texttt{results/v2/events\_metrics\_*.csv}\\
+K-fold agrupado & \texttt{scripts/15\_kfold\_oof.py}, \texttt{16\_oof\_eval.py}, \texttt{lempa\_cv.py}\\
+Patrones, curtosis, ENSO & \texttt{scripts/17\_patterns.py}, \texttt{18\_kurtosis.py}, \texttt{20\_kurtosis\_anios.py}, \texttt{24\_q1\_enso.py}\\
+LSTM, clásicos y ARIMAX & \texttt{scripts/19\_lstm.py}, \texttt{21\_q3\_clasicos.py}, \texttt{26\_arimax.py}\\
+Más datos (ablación) & \texttt{scripts/25\_ablacion\_extra.py}, \texttt{lempa\_extra.py}\\
+Costos asimétricos y QWK & \texttt{scripts/23\_q2\_costos.py}\\
+Mitch & \texttt{scripts/22\_q4\_mitch.py}\\
+Diagramas & \texttt{scripts/06\_diagram.py} (vertical, PDF), \texttt{06b\_diagram\_horizontal.py} (diapositiva 4)\\
+Documentación & \texttt{REPORTE.md}, \texttt{Documentacion\_Lempa\_ML.pdf}, \texttt{slides/presentacion\_lempa.pdf}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Referencias}
+\begin{itemize}\small
+\item Haas, M., Mittnik, S. y Paolella, M. (2004). A New Approach to Markov-Switching GARCH Models. \emph{Journal of Financial Econometrics}, 2(4).
+\item Cho, K. et al. (2014). Learning Phrase Representations using RNN Encoder--Decoder for Statistical Machine Translation. EMNLP.
+\item Hochreiter, S. y Schmidhuber, J. (1997). Long Short-Term Memory. \emph{Neural Computation}, 9(8).
+\item Ke, G. et al. (2017). LightGBM: A Highly Efficient Gradient Boosting Decision Tree. NeurIPS.
+\item Lundberg, S. y Lee, S.-I. (2017). A Unified Approach to Interpreting Model Predictions. NeurIPS.
+\item Wolpert, D. (1992). Stacked Generalization. \emph{Neural Networks}, 5(2).
+\item Diebold, F. y Mariano, R. (1995). Comparing Predictive Accuracy. \emph{Journal of Business \& Economic Statistics}, 13(3).
+\item Hersbach, H. et al. (2020). The ERA5 global reanalysis. \emph{Quarterly Journal of the Royal Meteorological Society}, 146.
+\item GEOGloWS ECMWF Streamflow Services v2 (geoglows.ecmwf.int); Open-Meteo Flood, Archive e Historical-Forecast (open-meteo.com); NOAA CPC, Oceanic Niño Index (cpc.ncep.noaa.gov).
+\end{itemize}
+
+\end{document}
+
+

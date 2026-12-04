@@ -1,0 +1,64 @@
+{
+  "CSV_GEOGloWS": {
+    "n_test": 3983,
+    "check": {
+      "logscore_garch_json": -1.0749434967349116,
+      "logscore_garch_aqui": -1.0749434967349116,
+      "logscore_ms_json": -1.0427606206906783,
+      "logscore_ms_aqui": -1.0427606206906783
+    },
+    "filas": [
+      {
+        "modelo": "\u03c3 constante",
+        "logscore": -1.3898587850606134,
+        "cover": 0.8714536781320613,
+        "cover_humeda": 0.7895256916996047,
+        "cover_seca": 0.9561000510464522,
+        "ancho_medio_log": 0.6012870321519691,
+        "interval_score": 0.987577906449736
+      },
+      {
+        "modelo": "GARCH(1,1)",
+        "logscore": -1.0749434967349116,
+        "cover": 0.8679387396434848,
+        "cover_humeda": 0.8611660079051383,
+        "cover_seca": 0.8749361919346605,
+        "ancho_medio_log": 0.5251881172500933,
+        "interval_score": 0.8207647626998162
+      },
+      {
+        "modelo": "GARCH estacional (mes)",
+        "logscore": -1.0600551777016285,
+        "cover": 0.8885262365051468,
+        "cover_humeda": 0.875,
+        "cover_seca": 0.9025012761613068,
+        "ancho_medio_log": 0.5531891499454359,
+        "interval_score": 0.8130217145920767
+      },
+      {
+        "modelo": "MS-GARCH 2 reg.",
+        "logscore": -1.0427606206906783,
+        "cover": 0.8872709013306553,
+        "cover_humeda": 0.8883399209486166,
+        "cover_seca": 0.8861664114344053,
+        "ancho_medio_log": 0.5590652560750168,
+        "interval_score": 0.7922138344873224
+      }
+    ],
+    "nu_estacional": 5.022324408708262,
+    "dm": {
+      "ms_vs_garch": {
+        "dif_media": 0.03218287604423321,
+        "estadistico": 6.290333012872948
+      },
+      "ms_vs_estacional": {
+        "dif_media": 0.017294557010949785,
+        "estadistico": 3.3236850001544007
+      },
+      "estacional_vs_garch": {
+        "dif_media": 0.014888319033283423,
+        "estadistico": 3.0555461765573435
+      }
+    }
+  }
+}
