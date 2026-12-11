@@ -24,5 +24,5 @@ jobs:
           git config user.name "mariomarroquin3"
           git config user.email "mariomarroquin3@users.noreply.github.com"
           git add app/public/data stanford/*.json data/external/live data/external/mainstem data/external/extra/era5_extra_puntos.csv
-          git diff --cached --quiet || git commit -m "Actualiza datos diarios del río"
+          git diff --cached --quiet || git commit -m "feat: daily river data update"
           git push
