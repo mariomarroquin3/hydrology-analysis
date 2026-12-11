@@ -1,0 +1,79 @@
+[
+ {
+  "key": "citala",
+  "name": "Citalá reach",
+  "desc": "Headwaters, near the Honduras border",
+  "river_id": 710140407,
+  "km": 34.1,
+  "lat": 14.364611,
+  "lon": -89.2162049,
+  "elevation_m": 700.0,
+  "slope_raw": 0.0013333333333333333
+ },
+ {
+  "key": "metapan",
+  "name": "Metapán reach",
+  "desc": "Upper basin, north-west",
+  "river_id": 710195967,
+  "km": 64.4,
+  "lat": 14.2150701,
+  "lon": -89.3398064,
+  "elevation_m": 430.0,
+  "slope_raw": 0.006666666666666667
+ },
+ {
+  "key": "santaana",
+  "name": "Santa Ana reach",
+  "desc": "Below the Lake Güija outflow",
+  "river_id": 710251529,
+  "km": 115.2,
+  "lat": 14.0291289,
+  "lon": -89.3689405,
+  "elevation_m": 270.0,
+  "slope_raw": 0.0014166666666666668
+ },
+ {
+  "key": "nuevaconcepcion",
+  "name": "Upper Cerrón Grande",
+  "desc": "Where the river approaches the reservoir",
+  "river_id": 710219784,
+  "km": 145.6,
+  "lat": 14.0469074,
+  "lon": -89.181937,
+  "elevation_m": 243.0,
+  "slope_raw": 8.333333333333333e-05
+ },
+ {
+  "key": "cerrongrande",
+  "name": "Cerrón Grande reach",
+  "desc": "Central basin, reservoir area",
+  "river_id": 710253518,
+  "km": 187.7,
+  "lat": 13.948012,
+  "lon": -88.9284043,
+  "elevation_m": 238.0,
+  "slope_raw": 0.00475
+ },
+ {
+  "key": "oriente",
+  "name": "Eastern reach",
+  "desc": "After the eastern tributaries join",
+  "river_id": 710176153,
+  "km": 278.9,
+  "lat": 13.7211556,
+  "lon": -88.5239162,
+  "elevation_m": 48.0,
+  "slope_raw": 0.0
+ },
+ {
+  "key": "bajolempa",
+  "name": "Lower Lempa",
+  "desc": "Original study point, near the Pacific",
+  "river_id": 710148392,
+  "km": 350.8,
+  "lat": 13.281403,
+  "lon": -88.7934384,
+  "elevation_m": 0.0,
+  "slope_raw": 9.344918359011054e-05
+ }
+]
