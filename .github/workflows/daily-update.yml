@@ -1,0 +1,28 @@
+name: Daily river data update
+
+on:
+  schedule:
+    - cron: '0 13 * * *' # every day at 07:00 in El Salvador
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy pandas scikit-learn requests pillow
+      - run: python scripts/29_daily_update.py
+      - name: Commit the new data
+        run: |
+          git config user.name "mariomarroquin3"
+          git config user.email "mariomarroquin3@users.noreply.github.com"
+          git add app/public/data stanford/*.json data/external/live data/external/mainstem data/external/extra/era5_extra_puntos.csv
+          git diff --cached --quiet || git commit -m "Actualiza datos diarios del río"
+          git push
