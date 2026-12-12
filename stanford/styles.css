@@ -46,7 +46,7 @@ select { padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); b
 input[type='range'], input[type='checkbox'] { accent-color: var(--accent); }
 
 /* overview */
-.hero { position: relative; overflow: hidden; min-height: 460px; border-radius: 16px; border: 1px solid var(--line); margin-bottom: 16px; display: flex; align-items: center; background: #091522; }
+.hero { position: relative; overflow: hidden; min-height: 460px; border-radius: 16px; border: 1px solid var(--line); margin-bottom: 16px; display: flex; align-items: center; background: linear-gradient(180deg, #060e1a, #12263d); }
 .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-text { position: relative; padding: 40px; max-width: 720px; background: linear-gradient(90deg, #07111de6 55%, #07111d00); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 .hero p { max-width: 520px; color: #c4d6e8; }
@@ -95,7 +95,7 @@ tbody tr:hover { background: #ffffff08; }
 .sim-cam { display: flex; gap: 8px; margin-left: auto; }
 .play { min-width: 104px; }
 .sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; margin-bottom: 12px; }
-.viewport { position: relative; height: calc(100vh - 170px); min-height: 560px; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: #091522; }
+.viewport { position: relative; height: calc(100vh - 170px); min-height: 560px; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(180deg, #060e1a 0%, #0d1b2e 50%, #1a2f4a 100%); }
 .viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .hud { position: absolute; left: 12px; top: 12px; padding: 12px 16px; border-radius: 10px; background: #07111dcc; border: 1px solid #35c4f040; pointer-events: none; }
 .hud-label { font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; }
@@ -173,3 +173,29 @@ tbody tr:hover { background: #ffffff08; }
 .question h3 { font-size: 13px; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
 .q-number { font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px; }
 .answer { border-left: 3px solid var(--accent); background: var(--raised); padding: 10px 14px; border-radius: 0 8px 8px 0; font-weight: 600; }
+
+/* map instruments */
+.compass { position: absolute; top: 12px; right: 12px; width: 52px; height: 60px; pointer-events: none; transition: none; }
+.compass svg { width: 100%; height: 100%; overflow: visible; }
+.compass { transform-origin: 50% 57%; }
+.scale { position: absolute; left: 14px; bottom: 36px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--ink); pointer-events: none; text-shadow: 0 1px 3px #000; }
+.scale i { display: block; height: 6px; border: 1.5px solid var(--ink); border-top: none; min-width: 6px; }
+.minimap { position: absolute; right: 12px; bottom: 36px; width: 150px; border-radius: 8px; overflow: hidden; border: 1px solid #ffffff44; box-shadow: 0 6px 20px #0008; background: #0a1522; }
+.minimap canvas, .minimap svg { display: block; width: 100%; height: auto; }
+.minimap svg { position: absolute; inset: 0; height: 100%; cursor: crosshair; }
+.spark { width: 100%; height: 26px; margin-top: 2px; }
+
+/* river profile and heat calendar */
+.profile { margin-bottom: 0; }
+.heat { overflow-x: auto; }
+.heat-grid { display: grid; gap: 1px; min-width: 760px; align-items: stretch; }
+.heat-cell { display: block; height: 14px; border-radius: 1px; }
+.heat-month, .heat-year { font-size: 10px; color: var(--muted); line-height: 14px; white-space: nowrap; }
+.heat-year { grid-column-end: span 1; overflow: visible; }
+.heat-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.heat-legend i { display: block; width: 180px; height: 8px; border-radius: 4px; }
+
+@media (max-width: 960px) {
+  .minimap { width: 96px; bottom: 34px; }
+  .compass { width: 42px; height: 48px; }
+}

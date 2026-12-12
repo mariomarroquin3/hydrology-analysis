@@ -3,6 +3,7 @@
   terrain.json  : elevation grid of the basin, from AWS Open Data terrain tiles (terrarium encoding)
   prob.json     : counts used by the probability page (conditional probability / Bayes)
   events.json   : daily flow and rain during historic floods, replayed by the simulator
+  monthly.json  : monthly mean flow of every year, drawn as the heat calendar of the history page
   *.json        : copies of the data exported by 27_multisite_app_data.py
 
 Run from the repo root after script 27:  python scripts/28_stanford_bundle.py   (needs Pillow)
@@ -73,6 +74,20 @@ def probability():
     (OUT / "prob.json").write_text(json.dumps(out, separators=(",", ":")))
 
 
+def monthly():
+    stations = json.loads((SRC / "stations.json").read_text(encoding="utf-8"))
+    Q = pd.read_csv(MS / "discharge_daily.csv", index_col=0, parse_dates=True)
+    years = list(range(Q.index.year.min(), Q.index.year.max() + 1))
+    out = {}
+    for s in stations:
+        m = Q[str(s["riverId"])].dropna().resample("MS").mean()
+        grid = [[None] * 12 for _ in years]
+        for t, v in m.items():
+            grid[t.year - years[0]][t.month - 1] = round(float(v), 1)
+        out[s["key"]] = grid
+    (OUT / "monthly.json").write_text(json.dumps(dict(years=years, stations=out), separators=(",", ":")))
+
+
 def events():
     """Daily flow at every station and daily rain at every ERA5 point for well-known flood episodes."""
     stations = json.loads((SRC / "stations.json").read_text(encoding="utf-8"))
@@ -103,5 +118,6 @@ if __name__ == "__main__":
     for f in SRC.glob("*.json"):
         shutil.copy(f, OUT / f.name)
     probability()
+    monthly()
     events()
     terrain()

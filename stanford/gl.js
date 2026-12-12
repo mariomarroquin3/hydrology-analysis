@@ -44,14 +44,18 @@ uniform vec3 sky;
 uniform float dim;
 uniform float contour;
 uniform float fog;
+uniform float time;
 out vec4 o;
 const vec3 sun = normalize(vec3(-0.55, 0.72, -0.42));
 void main() {
   vec3 col = vColor;
   float alpha = 1.0;
   if (mode == 0) {
-    float light = 0.38 + 0.82 * max(dot(normalize(vNormal), sun), 0.0);
-    col *= light * dim;
+    vec3 nrm = normalize(vNormal);
+    float d = max(dot(nrm, sun), 0.0);
+    // sky light from above, warm bounce from the ground, direct sun on top
+    vec3 amb = mix(vec3(0.22, 0.19, 0.16), vec3(0.30, 0.38, 0.52), nrm.y * 0.5 + 0.5);
+    col *= (amb + d * vec3(1.0, 0.93, 0.80) * 0.92) * dim;
     if (contour > 0.0) {
       float level = vPos.y / contour;
       float line = 1.0 - smoothstep(0.0, 1.4, abs(fract(level - 0.5) - 0.5) / max(fwidth(level), 1e-4));
@@ -59,16 +63,22 @@ void main() {
     }
   } else if (mode == 1) {
     vec3 v = normalize(eye - vPos);
+    // fine ripples, so the sea and the lakes catch the light even when the mesh is flat
+    vec3 nrm = normalize(vNormal + vec3(cos(vPos.x * 0.9 + time * 0.9) * 0.012 + cos(vPos.z * 1.4 - time * 0.6) * 0.008, 0.0, cos(vPos.z * 0.8 + time * 0.7) * 0.012));
     vec3 h = normalize(sun + v);
-    float spec = pow(max(dot(normalize(vNormal), h), 0.0), 60.0);
-    col = col * (0.75 + 0.35 * max(dot(normalize(vNormal), sun), 0.0)) * dim + vec3(spec * 0.55);
-    alpha = 0.9;
+    float spec = pow(max(dot(nrm, h), 0.0), 120.0);
+    float fres = pow(1.0 - max(dot(nrm, v), 0.0), 3.0);
+    col = col * (0.75 + 0.35 * max(dot(nrm, sun), 0.0)) * dim;
+    col = mix(col, vec3(0.45, 0.62, 0.80), fres * 0.45) + vec3(spec * 0.22);
+    alpha = 0.92;
   } else if (mode == 3) {
     float r = length(gl_PointCoord - 0.5);
     if (r > 0.5) discard;
     alpha = 1.0 - r * 1.2;
   } else if (mode == 4) {
     alpha = 0.75;
+  } else if (mode == 5) {
+    alpha = 0.3; // glow around a river that is close to flooding
   }
   col = mix(col, sky, clamp((vDist - fog) / (fog * 2.4), 0.0, 0.85));
   o = vec4(col, alpha);
@@ -206,7 +216,7 @@ export function createEngine(canvas) {
   }
 
   /** Clears the screen and sets the camera. Returns a function: world point -> screen pixel. */
-  function begin(camera, { sky, time = 0, dim = 1, contour = 0, fog = 200 }) {
+  function begin(camera, { sky, time = 0, dim = 1, contour = 0, fog = 200, transparent = false }) {
     const w = canvas.clientWidth || 1
     const h = canvas.clientHeight || 1
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -215,11 +225,11 @@ export function createEngine(canvas) {
       canvas.height = Math.round(h * dpr)
     }
     gl.viewport(0, 0, canvas.width, canvas.height)
-    gl.clearColor(...sky, 1)
+    gl.clearColor(...(transparent ? [0, 0, 0, 0] : [...sky, 1]))
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.useProgram(program)
     const { matrix: m, eye } = cameraMatrix(camera, w / h)
     gl.uniformMatrix4fv(U.m, false, m)
