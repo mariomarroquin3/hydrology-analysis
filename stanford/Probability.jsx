@@ -1,38 +1,9 @@
-import { createElement, useState } from 'react'
-import katex from 'katex'
+import { useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, Segmented, Stat, StationSelect, fmt, pct } from './common.jsx'
 import prob from './prob.json'
-
-// KaTeX writes the formula as MathML (no extra stylesheet or fonts). The markup is turned into React
-// elements instead of being injected as raw HTML.
-const toReact = (node, key) => {
-  if (node.nodeType === 3) return node.textContent
-  if (node.nodeType !== 1) return null
-  const props = { key }
-  for (const { name, value } of node.attributes) {
-    if (name === 'xmlns') continue
-    if (name === 'class') props.className = value
-    else if (name === 'style') {
-      props.style = Object.fromEntries(
-        value
-          .split(';')
-          .filter(Boolean)
-          .map((rule) => {
-            const [prop, val] = rule.split(':')
-            return [prop.trim().replace(/-(\w)/g, (_, c) => c.toUpperCase()), val.trim()]
-          }),
-      )
-    } else props[name] = value
-  }
-  return createElement(node.localName, props, ...[...node.childNodes].map((child, i) => toReact(child, i)))
-}
-
-const Formula = ({ tex }) => {
-  const html = katex.renderToString(tex, { output: 'mathml', displayMode: true })
-  const body = new DOMParser().parseFromString(html, 'text/html').body
-  return <div className="formula">{[...body.childNodes].map((node, i) => toReact(node, i))}</div>
-}
+import { Formula } from './Formula.jsx'
+import { Likelihood, NeuralNet, RandomVariables, Regression } from './Learning.jsx'
 
 /** Gumbel distribution fitted to the annual maxima by the method of moments. */
 function gumbel(values) {
@@ -48,6 +19,7 @@ export default function Probability({ stations, results, station, setStation }) 
   const [h, setH] = useState(3)
   const [years, setYears] = useState(10)
   const [level, setLevel] = useState(0.5)
+  const [part, setPart] = useState('basics')
   const s = stations.find((x) => x.key === station)
   const c = prob[station][h]
 
@@ -66,11 +38,35 @@ export default function Probability({ stations, results, station, setStation }) 
     <>
       <div className="filters">
         <StationSelect stations={stations} value={station} onChange={setStation} />
+        {part === 'basics' && (
+          <div className="field">
+            <span>Days ahead</span>
+            <Segmented label="Days ahead" value={h} onChange={setH} options={[1, 3, 7].map((v) => ({ value: v, label: String(v) }))} />
+          </div>
+        )}
         <div className="field">
-          <span>Days ahead</span>
-          <Segmented label="Days ahead" value={h} onChange={setH} options={[1, 3, 7].map((v) => ({ value: v, label: String(v) }))} />
+          <span>Topic</span>
+          <Segmented
+            label="Topic"
+            value={part}
+            onChange={setPart}
+            options={[
+              { value: 'basics', label: 'Bayes & extremes' },
+              { value: 'rv', label: 'Random variables' },
+              { value: 'mle', label: 'Maximum likelihood' },
+              { value: 'reg', label: 'Regression' },
+              { value: 'nn', label: 'Neural network' },
+            ]}
+          />
         </div>
       </div>
+
+      {part === 'rv' && <RandomVariables s={s} />}
+      {part === 'mle' && <Likelihood s={s} />}
+      {part === 'reg' && <Regression s={s} />}
+      {part === 'nn' && <NeuralNet s={s} />}
+      {part === 'basics' && (
+        <>
 
       <Card
         title="1. If the river is high today, how likely is a flood soon?"
@@ -124,6 +120,8 @@ export default function Probability({ stations, results, station, setStation }) 
           time, {h} day{h > 1 ? 's' : ''} ahead. The target was 90%.
         </p>
       </Card>
+        </>
+      )}
     </>
   )
 }

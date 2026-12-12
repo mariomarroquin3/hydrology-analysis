@@ -3,6 +3,7 @@
   terrain.json  : elevation grid of the basin, from AWS Open Data terrain tiles (terrarium encoding)
   prob.json     : counts used by the probability page (conditional probability / Bayes)
   events.json   : daily flow and rain during historic floods, replayed by the simulator
+  learn.json    : histograms, yearly counts and a sample of days for the likelihood, regression and neural-network sections
   monthly.json  : monthly mean flow of every year, drawn as the heat calendar of the history page
   *.json        : copies of the data exported by 27_multisite_app_data.py
 
@@ -74,6 +75,40 @@ def probability():
     (OUT / "prob.json").write_text(json.dumps(out, separators=(",", ":")))
 
 
+def learning():
+    """Data for the probability page's deeper sections: daily-flow histogram, yearly flood counts,
+    and a fixed random sample of days (year, day of year, ln flow today, ln flow 3 days ago, ln flow 7 days later)."""
+    stations = json.loads((SRC / "stations.json").read_text(encoding="utf-8"))
+    Q = pd.read_csv(MS / "discharge_daily.csv", index_col=0, parse_dates=True)
+    rng = np.random.default_rng(2026)
+    out = {}
+    for s in stations:
+        q = Q[str(s["riverId"])].dropna().clip(lower=0.1)
+        ln = np.log(q.values)
+        counts, edges = np.histogram(ln, bins=40)
+        # flood days and flood events (a new event starts after 5 days below the P95 threshold) in each year
+        over = np.flatnonzero(q.values > s["p95"])
+        days_by_year, events_by_year, last = {}, {}, -99
+        for i in over:
+            y = int(q.index[i].year)
+            days_by_year[y] = days_by_year.get(y, 0) + 1
+            if i - last > 5:
+                events_by_year[y] = events_by_year.get(y, 0) + 1
+            last = i
+        years = list(range(int(q.index.year.min()), int(q.index.year.max()) + 1))
+        # sample of days that have the 3 days before and the 7 days after
+        ok = np.arange(3, len(q) - 7)
+        pick = np.sort(rng.choice(ok, size=1200, replace=False))
+        rows = [[int(q.index[i].year), int(q.index[i].dayofyear), round(float(ln[i]), 3), round(float(ln[i - 3]), 3), round(float(ln[i + 7]), 3)] for i in pick]
+        out[s["key"]] = dict(
+            n=int(len(ln)), lnMean=round(float(ln.mean()), 4), lnSd=round(float(ln.std()), 4),
+            qMean=round(float(q.mean()), 2), qSd=round(float(q.std()), 2),
+            hist=dict(lo=round(float(edges[0]), 4), width=round(float(edges[1] - edges[0]), 5), counts=[int(c) for c in counts]),
+            years=years, floodDays=[days_by_year.get(y, 0) for y in years], floodEvents=[events_by_year.get(y, 0) for y in years],
+            rows=rows)
+    (OUT / "learn.json").write_text(json.dumps(out, separators=(",", ":")))
+
+
 def monthly():
     stations = json.loads((SRC / "stations.json").read_text(encoding="utf-8"))
     Q = pd.read_csv(MS / "discharge_daily.csv", index_col=0, parse_dates=True)
@@ -118,6 +153,7 @@ if __name__ == "__main__":
     for f in SRC.glob("*.json"):
         shutil.copy(f, OUT / f.name)
     probability()
+    learning()
     monthly()
     events()
     terrain()
