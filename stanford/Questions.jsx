@@ -205,6 +205,32 @@ export default function Questions({ stations, results, setStation, go }) {
         </ResponsiveContainer>
       </Question>
 
+      <section className="card question" id="hypothesis">
+        <div className="q-number">Hypothesis · not tested</div>
+        <h2>Could dam operation explain the dry-season swings?</h2>
+        <p className="answer">
+          Idea: in the dry season the dams hold water for irrigation, so the Lower Lempa keeps falling, and later they open the gates and the flow jumps up.
+          Repeated cycles would raise the variance and make the distribution very different from a normal one.
+        </p>
+        <p>What the model data show:</p>
+        <ul>
+          <li>
+            Dry-season daily changes have very heavy tails at all 7 stations (excess kurtosis 10.6 to 14.7, against 1.0 to 2.0 in the rainy season). A normal
+            distribution would have 0.
+          </li>
+          <li>The flow falls on 61–71% of dry-season days, with falling streaks of up to 63 days.</li>
+          <li>
+            But 81–94% of the sudden rises fall on days with rain (more than 5 mm in 3 days), when only 13% of ordinary days have it. The tails are not heavier
+            downstream of the dams.
+          </li>
+        </ul>
+        <p className="muted">
+          Careful: the GEOGloWS model does not simulate dams or gates, so these data cannot confirm or reject the idea. Testing it needs measured flow
+          downstream of the dams or the operating records of the reservoirs. Some jumps (36–55% in December–March) do not match rain, but that does not show
+          they are releases.
+        </p>
+      </section>
+
       <Card title="The seasons: rainy vs. dry" sub="Typical flow at each station, May–October compared with November–April (m³/s)">
         <Bars
           data={seasons}
