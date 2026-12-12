@@ -199,3 +199,11 @@ tbody tr:hover { background: #ffffff08; }
   .minimap { width: 96px; bottom: 34px; }
   .compass { width: 42px; height: 48px; }
 }
+
+/* probability: deeper topics */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 12px 0; }
+.grid-2 h3 { font-size: 14px; margin: 0 0 6px; }
+.card button.primary { margin: 8px 0 12px; }
+.card button:disabled { opacity: 0.5; cursor: default; }
+.filters button.primary { margin: 0; }
+@media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
