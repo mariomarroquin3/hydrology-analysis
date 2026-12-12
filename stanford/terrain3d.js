@@ -50,6 +50,13 @@ export const STATUS = {
 }
 export const statusOf = (q, p75, p95) => (q > p95 ? 'flood' : q > p75 ? 'high' : 'normal')
 
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
+const smooth = (a, b, v) => {
+  const t = clamp((v - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+const mixRgb = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+
 const RAMP = [
   [0, [36, 82, 66]],
   [250, [58, 102, 72]],
@@ -83,7 +90,15 @@ function terrainData() {
       const n = [(y(i - 1, j) - y(i + 1, j)) / (2 * dx), 1, (y(i, j - 1) - y(i, j + 1)) / (2 * dz)]
       const len = Math.hypot(...n)
       nor.set(n.map((v) => v / len), k)
-      col.set(colorOf(elevation(i, j)).map((v) => v / 255), k)
+      const m = elevation(i, j)
+      let c = colorOf(m)
+      const slope = 1 - 1 / len
+      if (m > 250) c = mixRgb(c, [118, 110, 100], smooth(0.05, 0.22, slope) * 0.75) // bare rock on steep ground
+      if (m > 0 && m <= 3) c = mixRgb(c, [198, 186, 142], ((3 - m) / 3) * 0.85) // beach
+      const noise = Math.sin(i * 0.23 + j * 0.11) * Math.sin(j * 0.19 - i * 0.07)
+      const cavity = y(i, j) - (y(i - 2, j) + y(i + 2, j) + y(i, j - 2) + y(i, j + 2)) / 4 // ridges lighter, valleys darker
+      const light = clamp(1 + cavity * 2.4, 0.72, 1.2) * (1 + noise * 0.07)
+      col.set(c.map((v, q) => (v * light * (q === 1 && m < 900 ? 1 + noise * 0.05 : 1)) / 255), k)
     }
   }
   const idx = new Uint32Array((cols - 1) * (rows - 1) * 6)
@@ -119,7 +134,23 @@ function baseData() {
 }
 
 function seaData() {
-  const n = 60
+  const n = 90
+  const R = 14
+  const shore = (i, j) => {
+    // distance, in terrain cells, to the nearest land
+    const ci = Math.round((i / n) * (cols - 1))
+    const cj = Math.round((j / n) * (rows - 1))
+    let best = R
+    for (let dj = -R; dj <= R; dj++) {
+      for (let di = -R; di <= R; di++) {
+        const a = ci + di
+        const b = cj + dj
+        if (a < 0 || b < 0 || a >= cols || b >= rows || elevation(a, b) <= 0) continue
+        best = Math.min(best, Math.hypot(di, dj))
+      }
+    }
+    return best / R
+  }
   const pos = []
   const nor = []
   const col = []
@@ -128,7 +159,7 @@ function seaData() {
     for (let i = 0; i <= n; i++) {
       pos.push((i / n - 0.5) * WIDTH, 0.06, (j / n - 0.5) * DEPTH)
       nor.push(0, 1, 0) // normal.x carries the wave height; the open sea stays flat at this scale
-      col.push(0.07, 0.27, 0.42)
+      col.push(...mixRgb([0.12, 0.46, 0.55], [0.035, 0.15, 0.3], Math.sqrt(shore(i, j))))
       if (i < n && j < n) {
         const a = j * (n + 1) + i
         idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2)
@@ -137,6 +168,47 @@ function seaData() {
   }
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx) }
 }
+
+// Cerrón Grande reservoir: the flat water surface (about 243 m) is part of the elevation data,
+// so the lake is the connected area at that height around a point known to be inside it.
+const RESERVOIR = { lon: -89.088, lat: 14.069, low: 236, high: 250, level: 243 }
+
+function lakeData() {
+  const si = Math.round(((RESERVOIR.lon - west) / (east - west)) * (cols - 1))
+  const sj = Math.round(((north - RESERVOIR.lat) / (north - south)) * (rows - 1))
+  const seen = new Set([sj * cols + si])
+  const queue = [[si, sj]]
+  while (queue.length) {
+    const [i, j] = queue.pop()
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      const id = b * cols + a
+      if (seen.has(id) || a < 0 || b < 0 || a >= cols || b >= rows || Math.abs(a - si) > 55 || Math.abs(b - sj) > 45) continue
+      const e = elevation(a, b)
+      if (e < RESERVOIR.low || e > RESERVOIR.high) continue
+      seen.add(id)
+      queue.push([a, b])
+    }
+  }
+  const dx = WIDTH / (cols - 1)
+  const dz = DEPTH / (rows - 1)
+  const y = (RESERVOIR.level / 1000) * EXAGGERATION + 0.05
+  const pos = []
+  const nor = []
+  const col = []
+  for (const id of seen) {
+    const x = (id % cols) * dx - WIDTH / 2
+    const z = Math.floor(id / cols) * dz - DEPTH / 2
+    for (const [ox, oz] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]) {
+      pos.push(x + (ox * dx) / 2, y, z + (oz * dz) / 2)
+      nor.push(0, 1, 0)
+      col.push(0.08, 0.34, 0.45)
+    }
+  }
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col) }
+}
+
+/** Ground elevation in metres at any lon/lat. */
+export const elevationAt = (lon, lat) => (heightAt(lon, lat) * 1000) / EXAGGERATION
 
 function landmarkData() {
   const b = builder()
@@ -160,6 +232,80 @@ function landmarkData() {
 
 const km = (a, b) => Math.hypot((a[0] - b[0]) * KM_PER_DEG * lonScale, (a[1] - b[1]) * KM_PER_DEG)
 
+/** The river centre line, densified, with each point's distance from the source scaled to the stations' km. */
+function buildLine(river, stations) {
+  const line = []
+  const c = river.coords
+  for (let i = 0; i < c.length - 1; i++) {
+    for (let s = 0; s < 3; s++) line.push([c[i][0] + ((c[i + 1][0] - c[i][0]) * s) / 3, c[i][1] + ((c[i + 1][1] - c[i][1]) * s) / 3])
+  }
+  line.push(c.at(-1))
+  const dist = [0]
+  for (let i = 1; i < line.length; i++) dist.push(dist[i - 1] + km(line[i - 1], line[i]))
+  return { line, dist, scale: stations.at(-1).km / dist.at(-1) }
+}
+
+/** flow / flood threshold -> colour (0-1 rgb). */
+export function flowColor(ratio) {
+  const stops = [
+    [0, [0.12, 0.5, 0.95]],
+    [0.45, [0.22, 0.82, 0.98]],
+    [0.8, [0.98, 0.74, 0.18]],
+    [1.2, [1, 0.33, 0.3]],
+  ]
+  const k = stops.findIndex(([s]) => ratio <= s)
+  if (k < 0) return stops.at(-1)[1]
+  if (k === 0) return stops[0][1]
+  const t = (ratio - stops[k - 1][0]) / (stops[k][0] - stops[k - 1][0])
+  return stops[k - 1][1].map((v, i) => v + (stops[k][1][i] - v) * t)
+}
+
+/** Ground elevation along the river (always going down, smoothed), and where the dams sit on it. */
+export function riverProfile(river, stations) {
+  const { line, dist, scale } = buildLine(river, stations)
+  const raw = line.map((p) => elevationAt(p[0], p[1]))
+  const w = 8
+  let low = Infinity
+  const points = []
+  for (let i = 0; i < line.length; i += 3) {
+    const part = raw.slice(Math.max(i - w, 0), i + w + 1)
+    low = Math.min(low, part.reduce((a, b) => a + b, 0) / part.length)
+    points.push({ km: dist[i] * scale, elev: Math.round(low) })
+  }
+  const dams = LANDMARKS.filter((m) => m.type === 'dam')
+    .map((m) => {
+      let best = 0
+      line.forEach((p, i) => {
+        if (km([m.lon, m.lat], p) < km([m.lon, m.lat], line[best])) best = i
+      })
+      return { name: m.name, near: km([m.lon, m.lat], line[best]), km: dist[best] * scale }
+    })
+    .filter((d) => d.near < 8)
+  return { points, dams }
+}
+
+/** Flat 2D shaded map of the basin, for the minimap. */
+export function drawMiniMap(canvas) {
+  const w = canvas.width
+  const hh = canvas.height
+  const ctx = canvas.getContext('2d')
+  const img = ctx.createImageData(w, hh)
+  for (let py = 0; py < hh; py++) {
+    for (let px = 0; px < w; px++) {
+      const i = Math.min(Math.round((px / (w - 1)) * (cols - 1)), cols - 2)
+      const j = Math.min(Math.round((py / (hh - 1)) * (rows - 1)), rows - 2)
+      const m = elevation(i, j)
+      let c = m <= 0 ? [16, 44, 66] : colorOf(m).map((v) => v * 0.8)
+      if (m > 0) {
+        const shade = clamp(1 + (elevation(Math.max(i - 1, 0), Math.max(j - 1, 0)) - elevation(i + 1, j + 1)) / 500, 0.6, 1.4)
+        c = c.map((v) => v * shade)
+      }
+      img.data.set([c[0], c[1], c[2], 255], (py * w + px) * 4)
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+}
+
 /**
  * Builds the basin scene.
  * draw(camera, time, state) where state = { q: [flow per station], rain: [mm per rain point], selected }.
@@ -169,17 +315,9 @@ export function createBasin(canvas, { river, stations, rainPoints }) {
   if (!engine) return null
   const still = [engine.mesh(terrainData()), engine.mesh(baseData()), engine.mesh(landmarkData())]
   const sea = engine.mesh(seaData(), { mode: 1 })
+  const lake = engine.mesh(lakeData(), { mode: 1 })
 
-  // river centre line, densified, with its distance from the source
-  const line = []
-  const c = river.coords
-  for (let i = 0; i < c.length - 1; i++) {
-    for (let s = 0; s < 3; s++) line.push([c[i][0] + ((c[i + 1][0] - c[i][0]) * s) / 3, c[i][1] + ((c[i + 1][1] - c[i][1]) * s) / 3])
-  }
-  line.push(c.at(-1))
-  const dist = [0]
-  for (let i = 1; i < line.length; i++) dist.push(dist[i - 1] + km(line[i - 1], line[i]))
-  const scale = stations.at(-1).km / dist.at(-1)
+  const { line, dist, scale } = buildLine(river, stations)
   const centre = line.map((p) => toWorld(p[0], p[1], 0.3))
   const side = line.map((_, i) => {
     const a = centre[Math.max(i - 1, 0)]
@@ -203,6 +341,17 @@ export function createBasin(canvas, { river, stations, rainPoints }) {
   const ribbonCol = new Float32Array(n * 6)
   const up = new Float32Array(n * 6).map((_, i) => (i % 3 === 1 ? 1 : 0))
   const ribbon = engine.mesh({ pos: ribbonPos, nor: up, col: ribbonCol, idx: ribbonIdx }, { mode: 2 })
+  // a soft halo that opens up around the river when it nears flood level
+  const glowPos = new Float32Array(n * 6)
+  const glowCol = new Float32Array(n * 6)
+  const glow = engine.mesh({ pos: glowPos, nor: up, col: glowCol, idx: ribbonIdx }, { mode: 5 })
+  // chevrons marching downstream along the river
+  const ARROWS = 46
+  const arrowPos = new Float32Array(ARROWS * 9)
+  const arrowCol = new Float32Array(ARROWS * 9).fill(1)
+  const arrows = engine.mesh({ pos: arrowPos, col: arrowCol }, { mode: 4 })
+  const halves = new Float32Array(n)
+  let phase = 0
 
   const DROPS = 240
   const rain = engine.mesh({ pos: new Float32Array(3), col: new Float32Array(3) }, { mode: 4, primitive: 'LINES' })
@@ -211,21 +360,6 @@ export function createBasin(canvas, { river, stations, rainPoints }) {
   const flowT = Float32Array.from({ length: FLOW }, (_, i) => i / FLOW)
   const flow = engine.mesh({ pos: flowPos, col: new Float32Array(FLOW * 3).fill(0.95) }, { mode: 3, primitive: 'POINTS', size: 0.9 })
   const columns = engine.mesh(builder().data(), { mode: 0 })
-
-  const colorFor = (ratio) => {
-    // ratio = flow / flood threshold
-    const stops = [
-      [0, [0.12, 0.5, 0.95]],
-      [0.45, [0.22, 0.82, 0.98]],
-      [0.8, [0.98, 0.74, 0.18]],
-      [1.2, [1, 0.33, 0.3]],
-    ]
-    const k = stops.findIndex(([s]) => ratio <= s)
-    if (k < 0) return stops.at(-1)[1]
-    if (k === 0) return stops[0][1]
-    const t = (ratio - stops[k - 1][0]) / (stops[k][0] - stops[k - 1][0])
-    return stops[k - 1][1].map((v, i) => v + (stops[k][1][i] - v) * t)
-  }
 
   let last = null
 
@@ -236,10 +370,11 @@ export function createBasin(canvas, { river, stations, rainPoints }) {
       const ratio = state.q.map((q, i) => q / stations[i].p95)
       const meanRain = state.rain.reduce((a, b) => a + b, 0) / state.rain.length
       const storm = Math.min(meanRain / 45, 1)
-      const sky = [0.035 + storm * 0.07, 0.07 + storm * 0.07, 0.12 + storm * 0.07]
-      const project = engine.begin(camera, { sky, time, dim: 1.05 - storm * 0.28, contour: 1.2, fog: Math.max(camera.dist * 1.15, 90) })
+      const sky = [0.06 + storm * 0.06, 0.1 + storm * 0.06, 0.17 + storm * 0.06]
+      const project = engine.begin(camera, { sky, time, dim: 1.08 - storm * 0.3, contour: 1.2, fog: Math.max(camera.dist * 1.15, 90), transparent: true })
       still.forEach((m) => m.draw())
       sea.draw()
+      lake.draw()
 
       // river: wider and warmer where the flow is closer to flood level
       const zoom = Math.min(Math.max(camera.dist / 120, 0.4), 1.4)
@@ -248,14 +383,47 @@ export function createBasin(canvas, { river, stations, rainPoints }) {
         const r = ratio[a] + (ratio[b] - ratio[a]) * t
         const flowHere = state.q[a] + (state.q[b] - state.q[a]) * t
         const half = (0.2 + Math.min(Math.sqrt(flowHere) / 70, 1.3)) * zoom
+        halves[i] = half
         const p = centre[i]
         ribbonPos.set([p[0] + side[i][0] * half, p[1], p[2] + side[i][1] * half, p[0] - side[i][0] * half, p[1], p[2] - side[i][1] * half], i * 6)
-        const rgb = colorFor(r)
+        const rgb = flowColor(r)
         ribbonCol.set(rgb, i * 6)
         ribbonCol.set(rgb, i * 6 + 3)
+        const halo = r > 0.55 ? half * (1.9 + 0.35 * Math.sin(time * 3 + i * 0.05)) : half
+        glowPos.set([p[0] + side[i][0] * halo, p[1] - 0.04, p[2] + side[i][1] * halo, p[0] - side[i][0] * halo, p[1] - 0.04, p[2] - side[i][1] * halo], i * 6)
+        glowCol.set(rgb, i * 6)
+        glowCol.set(rgb, i * 6 + 3)
       }
+      glow.update({ pos: glowPos, col: glowCol })
+      glow.draw()
       ribbon.update({ pos: ribbonPos, col: ribbonCol })
       ribbon.draw()
+
+      // chevrons: spaced evenly, moving faster when the river is fuller
+      phase = (phase + dt * (0.012 + 0.02 * Math.min(Math.sqrt(Math.max(...ratio)), 1.5))) % 1
+      for (let k = 0; k < ARROWS; k++) {
+        const u = ((k / ARROWS + phase) % 1) * (n - 1.001)
+        const i = Math.floor(u)
+        const f = u - i
+        const a = centre[i]
+        const b = centre[i + 1]
+        const dx = b[0] - a[0]
+        const dz = b[2] - a[2]
+        const len = Math.hypot(dx, dz) || 1
+        const w = halves[i] * 0.75
+        const L = w * 1.9
+        const x = a[0] + dx * f
+        const y = a[1] + (b[1] - a[1]) * f + 0.1
+        const z = a[2] + dz * f
+        const ux = dx / len
+        const uz = dz / len
+        arrowPos.set(
+          [x + ux * L, y, z + uz * L, x - ux * L * 0.5 - uz * w, y, z - uz * L * 0.5 + ux * w, x - ux * L * 0.5 + uz * w, y, z - uz * L * 0.5 - ux * w],
+          k * 9,
+        )
+      }
+      arrows.update({ pos: arrowPos })
+      arrows.draw()
 
       // bright particles that drift downstream, faster when the river is fuller
       for (let k = 0; k < FLOW; k++) {

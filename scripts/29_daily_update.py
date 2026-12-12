@@ -144,6 +144,7 @@ def refresh_stanford(live_text):
         shutil.copy(f, STANFORD / f.name)
     (STANFORD / "live.json").write_text(live_text)
     bundle.probability()
+    bundle.monthly()
     bundle.events()
     # ready-to-upload zip next to the repo files
     local = ROOT.parent / "lempa-stanford.zip"

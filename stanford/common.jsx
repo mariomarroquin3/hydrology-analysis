@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 export const MODELS = {
   persistence: { label: 'Persistence (tomorrow = today)', short: 'Persistence', color: '#d28e05' },
   ridge: { label: 'Linear regression', short: 'Linear', color: '#00a888' },
@@ -42,11 +44,33 @@ export function StationSelect({ stations, value, onChange }) {
   )
 }
 
+/** Counts up to a whole number (optionally with a leading minus and a % sign) the first time it shows. */
+function Counting({ text }) {
+  const [shown, setShown] = useState(null)
+  const match = typeof text === 'string' || typeof text === 'number' ? String(text).match(/^(−?)(\d{1,3})(%?)$/) : null
+  useEffect(() => {
+    if (!match || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const end = Number(match[2])
+    const start = performance.now()
+    let frame
+    const tick = (now) => {
+      const f = Math.min((now - start) / 1000, 1)
+      setShown(Math.round(end * (1 - Math.pow(1 - f, 3))))
+      if (f < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [text])
+  return match && shown != null ? `${match[1]}${shown}${match[3]}` : text
+}
+
 export function Stat({ label, value, note }) {
   return (
     <div className="stat">
       <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value">
+        <Counting text={value} />
+      </div>
       {note && <div className="stat-note">{note}</div>}
     </div>
   )
