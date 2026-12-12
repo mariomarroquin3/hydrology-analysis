@@ -1,0 +1,54 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [app/**, stanford/**, stanford-site/**, .github/workflows/pages.yml]
+  workflow_run: # the daily update pushes with the default token, which does not trigger "push" workflows
+    workflows: [Daily river data update]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the Stanford version (site root)
+        run: |
+          npm ci --prefix stanford-site
+          npm run build --prefix stanford-site
+      - name: Build the satellite map app (/mapa/)
+        run: |
+          npm ci --prefix app
+          npm run build --prefix app
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -r stanford-site/dist/. _site/
+          mkdir _site/mapa
+          cp -r app/dist/. _site/mapa/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
