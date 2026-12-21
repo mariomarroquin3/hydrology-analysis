@@ -89,7 +89,7 @@ Hallazgos útiles: la lluvia pesa más que la sofisticación del modelo; el río
 - El MS-GARCH del CSV se ajustó con los datos desde 1997; las cifras de arriba son de ese ajuste.
 - **GloFAS se retiró del análisis:** se había usado como segunda fuente de caudal, pero agregaba ruido (otra escala, 1997+ y sin aforos para decidir cuál es más fiel) y no cambiaba ninguna conclusión. Los archivos y scripts que lo usan siguen en la carpeta, sin documentarse.
 
-Detalle completo en `../Documentacion_Lempa_ML.pdf`.
+Detalle completo en `Documentacion_Lempa_ML.pdf`.
 
 ## 9. Versión 2: eventos, falsos positivos/negativos, LightGBM y stacking
 
