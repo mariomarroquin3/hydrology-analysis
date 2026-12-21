@@ -17,7 +17,7 @@ from reportlab.platypus import (Image as RLImage, KeepTogether, PageBreak, Parag
 
 ROOT = Path(__file__).resolve().parents[1]
 RES, FIG = ROOT / "results", ROOT / "figures"
-OUT = ROOT / "Documentacion_Lempa_ML.pdf"
+OUT = ROOT / "docs" / "Documentacion_Lempa_ML.pdf"
 
 F = Path("C:/Windows/Fonts")
 pdfmetrics.registerFont(TTFont("Arial", str(F / "arial.ttf")))
@@ -724,7 +724,7 @@ s.append(PageBreak())
 s.append(P("12. Reproducibilidad", h1))
 s.append(P("12.1 Estructura de la carpeta", h2))
 s.append(Paragraph(fx("rio_lempa_analisis/<br/>"
-                      "├── REPORTE.md              resumen de conclusiones<br/>"
+                      "├── docs/REPORTE.md         resumen de conclusiones (y el PDF de documentación)<br/>"
                       "├── requirements.txt        versiones de las librerías<br/>"
                       "├── data/<br/>"
                       "│   ├── raw/                CSV original, sin tocar<br/>"
